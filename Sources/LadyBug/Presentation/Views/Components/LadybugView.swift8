@@ -1,0 +1,77 @@
+//
+// LadybugView.swift8
+// LadyBug
+//
+// Select the ladybug's walking, death or score popup image.
+//
+// Ownership: appearance and screen position.
+// Dependencies: Maze, MazeLayout, ImageSelectionAssets and GraphicsDriver.
+//
+
+struct LadybugView {
+    struct Data {
+        // Position, facing and animation.
+        var x: UInt8
+        var y: UInt8
+        var direction: Dir
+        var alive: Bool
+        var phase: UInt16
+        var ghostX: Int8
+        var ghostY: Int8
+
+        // Board color and score popup.
+        var color: Color
+        var popup: Bool
+        var multiplier: UInt8
+    }
+
+    @direct static var data: Data
+
+    // At this height the entire image is above the playfield.
+    private static let HIDDEN_Y: Int8 = -19
+
+    private struct Layout {
+        static let POPUP_OFFSET_X: UInt8 = 4
+        static let POPUP_OFFSET_LINE: UInt8 = 3
+    }
+
+    static func prepare() {
+        if data.popup { preparePopup(); return }
+        if data.alive { prepareWalking(); return }
+        prepareDeath()
+    }
+
+    private static func preparePopup() {
+        let image: UInt8 = ImageSelectionAssets.POPUP[UInt8(data.color) * ImageSelectionAssets.POPUP_STRIDE +
+            data.multiplier]
+        let x: UInt8 = MazeLayout.PIXEL_ORIGIN_X + Maze.CENTRE_X[Maze.CELL_X[data.x]] - Layout.POPUP_OFFSET_X
+        let line: UInt8 = MazeLayout.PIXEL_ORIGIN_LINE + (Maze.centreY(cy: Maze.cellY(y: data.y)) << 1) +
+            Layout.POPUP_OFFSET_LINE
+        GraphicsDriver.drawPlayerImage(image: image, x: x, line: line)
+    }
+
+    @inline private static func prepareWalking() {
+        GraphicsDriver.drawPlayerImage(
+            image: ImageSelectionAssets.LADYBUG_WALK[
+                UInt8(data.direction) * ImageSelectionAssets.LADYBUG_STRIDE
+                + ImageSelectionAssets.LADYBUG_PHASE[
+                    UInt8(data.phase) & (ImageSelectionAssets.LADYBUG_PHASE_SIZE - 1)]],
+            x: MazeLayout.PIXEL_ORIGIN_X + data.x,
+            line: MazeLayout.PIXEL_ORIGIN_LINE + (data.y << 1)
+        )
+    }
+
+    @inline private static func prepareDeath() {
+        let y: Int8 = Int8(data.y) + data.ghostY
+        if y <= HIDDEN_Y { return }
+        var index: UInt8 = 0
+        while index + 1 < ImageSelectionAssets.LADYBUG_DEATH_FRAMES
+            && UInt16(ImageSelectionAssets.LADYBUG_DEATH_START_FRAMES[index + 1]) <= data.phase {
+            index += 1
+        }
+        let deathImage: UInt8 = ImageSelectionAssets.LADYBUG_DEATH[index]
+        GraphicsDriver.drawPlayerImage(image: deathImage,
+            x: MazeLayout.PIXEL_ORIGIN_X + data.x + UInt8(data.ghostX),
+            line: MazeLayout.PIXEL_ORIGIN_LINE + (UInt8(y) << 1))
+    }
+}

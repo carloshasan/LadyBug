@@ -1,0 +1,21 @@
+//
+// RewardAssets.swift8
+// LadyBug
+//
+// RewardAssets defines the tiles for the SPECIAL wedding scene.
+//
+// Ownership: couple and heart tile codes.
+// Dependencies: SPECIAL character set and PF3 color selection.
+//
+
+struct RewardAssets {
+    // Three rows of six doorway tiles.
+    static let COUPLE: [UInt8] = [
+        35, 36, 37, 38, 39, 40,
+        171, 172, 45, 174, 175, 48,
+        49, 50, 179, 180, 53, 54
+    ]
+
+    static let HEART_LEFT: UInt8 = 138
+    static let HEART_RIGHT: UInt8 = 139
+}

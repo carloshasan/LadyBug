@@ -1,0 +1,45 @@
+//
+// HeaderAssets.swift8
+// LadyBug
+//
+// HeaderAssets maps lit letters and multipliers to header tiles.
+//
+// Ownership: cell ranges, tile variants and multiplier masks.
+// Dependencies: header tile codes.
+//
+
+struct HeaderAssets {
+    // Masks and cell ranges follow the same box order.
+    static let SPECIAL_BOX: UInt8 = 0
+    static let EXTRA_BOX: UInt8 = 1
+    static let MULTIPLIER_BOX: UInt8 = 2
+    static let HEADER_BOXES: UInt8 = 3
+    static let CELL_COUNT: UInt8 = 28
+    // Adjacent offsets mark the start and end of each box.
+    static let BOX_START: [UInt8 x HEADER_BOXES + 1] = [0, 11, 19, CELL_COUNT]
+    static let CELL_BIT: [UInt8 x 2 * CELL_COUNT] = [
+        1, 0, 1, 0, 2, 0, 2, 4, 4, 0, 8, 0, 8, 16, 16, 0,
+        32, 0, 32, 64, 64, 0, 1, 0, 1, 2, 2, 0, 4, 0, 4, 8,
+        8, 0, 16, 0, 16, 0, 1, 0, 1, 2, 2, 0, 4, 0, 4, 8,
+        8, 0, 16, 0, 16, 32, 32, 0
+    ]
+    static let CELL_COLUMN: [UInt8 x CELL_COUNT] = [
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21,
+        22, 23, 24, 27, 28, 29, 30, 31, 32, 33, 34, 35
+    ]
+    static let CELL_ROW: UInt8 = 1
+    // Each cell has four variants. Neither character, the first, the second or both can be lit.
+    // 255 marks impossible combinations, such as lighting only half of a multiplier.
+    static let CELL_CODE: [UInt8 x 4 * CELL_COUNT] = [
+        142, 173, 255, 255, 15, 174, 255, 255, 16, 175, 255, 255, 17, 176, 177, 179,
+        18, 178, 255, 255, 19, 180, 255, 255, 20, 181, 20, 181, 21, 182, 255, 255,
+        22, 183, 255, 255, 23, 184, 185, 187, 24, 186, 255, 255, 27, 60, 255, 255,
+        28, 61, 62, 64, 29, 63, 255, 255, 30, 65, 255, 255, 31, 66, 67, 69,
+        32, 68, 255, 255, 33, 70, 255, 255, 34, 71, 255, 255, 36, 72, 255, 255,
+        37, 255, 255, 73, 38, 74, 255, 255, 36, 72, 255, 255, 39, 255, 255, 75,
+        40, 76, 255, 255, 36, 72, 255, 255, 41, 255, 255, 77, 42, 78, 255, 255
+    ]
+    static let MULTIPLIER_MASKS: [UInt8] = [
+        0, 0, 3, 15, 15, 63
+    ]
+}

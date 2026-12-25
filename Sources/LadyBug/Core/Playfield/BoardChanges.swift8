@@ -1,0 +1,55 @@
+//
+// BoardChanges.swift8
+// LadyBug
+//
+// BoardChanges records which cells and turnstiles changed this tick.
+//
+// Ownership: row and turnstile masks.
+// Dependencies: Maze dimensions and Turnstile count.
+//
+
+struct BoardChanges {
+    // One bit per column.
+    private static let ALL_COLUMNS: UInt16 = 0x7FF
+    static let TURNSTILE_BYTES: UInt8 = (Turnstile.COUNT + 7) >> 3
+    private static let BYTE_BITS: UInt8 = 8
+    private static let BYTE_SHIFT: UInt8 = 3
+    // Three bytes cover all 20 turnstiles.
+    private static let ALL_TURNSTILES_0: UInt8 = 255
+    private static let ALL_TURNSTILES_1: UInt8 = 255
+    private static let ALL_TURNSTILES_2: UInt8 = 15
+    // Lookup tables avoid variable shifts on the 6502.
+    static let CELL_BIT: [UInt16] = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
+    static let BYTE_BIT: [UInt8] = [1, 2, 4, 8, 16, 32, 64, 128]
+    var rows: [UInt16 x Maze.ROWS]
+    var turnstiles: [UInt8 x TURNSTILE_BYTES]
+
+    func cell(cx: UInt8, cy: UInt8) {
+        self.rows[cy] |= CELL_BIT[cx]
+    }
+
+    func allCells() {
+        for cy in 0..<Maze.ROWS {
+            self.rows[cy] = ALL_COLUMNS
+        }
+    }
+
+    func turnstile(k: UInt8) {
+        self.turnstiles[k >> BYTE_SHIFT] |= BYTE_BIT[k & (BYTE_BITS - 1)]
+    }
+
+    func allTurnstiles() {
+        self.turnstiles[0] = ALL_TURNSTILES_0
+        self.turnstiles[1] = ALL_TURNSTILES_1
+        self.turnstiles[2] = ALL_TURNSTILES_2
+    }
+
+    func clear() {
+        @unroll for cy in 0..<Maze.ROWS {
+            self.rows[cy] = 0
+        }
+        @unroll for b in 0..<TURNSTILE_BYTES {
+            self.turnstiles[b] = 0
+        }
+    }
+}

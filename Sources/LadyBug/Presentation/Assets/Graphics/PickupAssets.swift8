@@ -1,0 +1,31 @@
+//
+// PickupAssets.swift8
+// LadyBug
+//
+// PickupAssets maps pickups and vegetables to decals.
+//
+// Ownership: decal halves and disc colors.
+// Dependencies: Pickup, Vegetable.Kind, Color and GraphicsDriver palette IDs.
+//
+
+struct PickupAssets {
+    // Decals.png cell n uses halves 2*n and 2*n+1. Both are 255 for no decal.
+    static let DECAL_HALVES: [UInt8 x 2 * (Pickup.COUNT + Vegetable.KIND_COUNT)] = [
+        // Empty, flower, skull and heart in Pickup order.
+        255, 255,  255, 255,  0, 1,  2, 3,
+        // Letters S P E C I A L X T R occupy cells 10–19.
+        20, 21,  22, 23,  24, 25,  26, 27,  28, 29,  30, 31,  32, 33,  34, 35,  36, 37,  38, 39,
+        // Vegetable.Kind order, cells 20–28 and 30–38. Cell 29 is blank.
+        40, 41,  42, 43,  44, 45,  46, 47,  48, 49,  50, 51,  52, 53,  54, 55,  56, 57,
+        60, 61,  62, 63,  64, 65,  66, 67,  68, 69,  70, 71,  72, 73,  74, 75,  76, 77
+    ]
+
+    // Palette entries follow Core color order (red, yellow, blue).
+    static let DISC_COLORS: [GraphicsDriver.Color] = [
+        GraphicsDriver.Color.RED, GraphicsDriver.Color.YELLOW, GraphicsDriver.Color.BLUE
+    ]
+
+    @inline static func vegetableID(kind: Vegetable.Kind) -> UInt8 {
+        return Pickup.COUNT + UInt8(kind)
+    }
+}

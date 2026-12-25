@@ -1,0 +1,132 @@
+//
+// PlayerRasterDriver.swift8
+// LadyBug
+//
+// PlayerRasterDriver prepares player register writes for the next raster program.
+//
+// Ownership: image bounds, player assignments, timing checks and row encoding.
+// Dependencies: PMG descriptors, FrameDriver, scene settings and raster layout.
+// Foreground only. RasterEngine runs and synchronizes the banks.
+//
+
+struct PlayerRasterDriver {
+    // Current scene band during preparation.
+    private static var playerPart: UInt8
+    private static let ROW_SCENES: UInt8 = 4
+    private static let SCENE_ROWS: UInt8 = ROW_SCENES * RasterEngine.ROW_COUNT
+
+    // Player rows and timing limits.
+    private static var playerCount: UInt8
+    private static var planeDrawn: [UInt8 x PlayerGraphicsDriver.OBJECT_CAPACITY]
+    private static var planeFirstDrawn: [UInt8 x PlayerGraphicsDriver.OBJECT_CAPACITY]
+    private static var planeLastDrawn: [UInt8 x PlayerGraphicsDriver.OBJECT_CAPACITY]
+
+    // Private row admission inputs and scene limits.
+    // Top writes are charged directly. Only DLI rows need timing windows.
+    private static var rowOwnCount: UInt8
+    private static var rowReleaseLine: [UInt8 x RasterEngine.PLAYER_DLI_WRITES]
+    private static var rowReleaseCycle: [UInt8 x RasterEngine.PLAYER_DLI_WRITES]
+    private static var rowDeadlineLine: [UInt8 x RasterEngine.PLAYER_DLI_WRITES]
+    private static var rowDeadlineCycle: [UInt8 x RasterEngine.PLAYER_DLI_WRITES]
+    private static let ROW_OWN_COUNTS: UInt8 = RasterEngine.PLAYFIELD_ROW_WRITES + 1
+    private static let TIMING_SLOTS: UInt8 = ROW_OWN_COUNTS * RasterEngine.PLAYER_DLI_WRITES
+    static let ROW_BASE: [UInt8 x SCENE_ROWS] = [
+        0, 163, 205, 0, 0, 0, 0, 35, 221, 0, 0, 0, 0, 35, 105, 153,
+        185, 221, 0, 35, 89, 221, 0, 0
+    ]
+    static let ROW_SCENE_OFFSET: [UInt8 x ROW_SCENES] = [
+        0, RasterEngine.ROW_COUNT, 2 * RasterEngine.ROW_COUNT, 3 * RasterEngine.ROW_COUNT
+    ]
+
+    // Last emitted PRIOR value in the current flow.
+    private static var flowPrior: UInt8
+    private static let FLOW_NONE: UInt8 = 255
+    private static let FLOW_HPOS: UInt8 = 0
+    private static let FLOW_GRACTL: UInt8 = 29
+    private static let FLOW_GRACTL_PLAYERS: UInt8 = 2
+    private static let FLOW_PRIOR_OVER: UInt8 = 1
+    private static var windowReleaseLine: UInt8
+    private static var windowReleaseCycle: UInt8
+    private static var windowDeadlineLine: UInt8
+    private static var windowDeadlineCycle: UInt8
+    private static let WINDOW_RELEASE_CLOCKS: UInt8 = 5
+    private static let WINDOW_DEADLINE_CLOCKS: UInt8 = 1
+    private static let WINDOW_BLEND: UInt8 = 32
+    private static let WINDOW_PRIOR: UInt8 = 27
+    private static let WINDOW_COLOR_FIRST: UInt8 = 18
+
+    // Private admission geometry and timing tables.
+    private static let ROW_PLAYER_OFFSET: [UInt8 x ROW_OWN_COUNTS] = [
+        0, RasterEngine.PLAYER_DLI_WRITES, 2 * RasterEngine.PLAYER_DLI_WRITES,
+        3 * RasterEngine.PLAYER_DLI_WRITES, 4 * RasterEngine.PLAYER_DLI_WRITES, 5 * RasterEngine.PLAYER_DLI_WRITES
+    ]
+    static let ROW_TOP_COST: [UInt8 x RasterEngine.PLAYER_TOP_WRITES + 1] = [
+        0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60
+    ]
+
+    // Each group starts after a different number of scene stores, from zero to five.
+    // With no scene stores the Player program issues WSYNC itself.
+    private static let EARLIEST_LINE: [UInt8 x TIMING_SLOTS] = [
+        0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1
+    ]
+    private static let EARLIEST_CYCLE: [UInt8 x TIMING_SLOTS] = [
+        108, 112, 2, 8, 14, 20, 26, 32, 38, 6, 10, 14, 20, 26, 32, 38,
+        44, 50, 10, 14, 18, 24, 30, 36, 42, 48, 54, 14, 18, 22, 28, 34,
+        40, 46, 52, 58, 20, 24, 28, 34, 40, 46, 52, 58, 64, 26, 30, 34,
+        40, 46, 52, 58, 64, 70
+    ]
+    private static let LATEST_LINE: [UInt8 x TIMING_SLOTS] = [
+        0, 1, 1, 1, 2, 2, 2, 3, 3, 1, 2, 2, 2, 2, 3, 3,
+        3, 4, 2, 2, 2, 2, 3, 3, 3, 4, 4, 2, 2, 2, 3, 3,
+        3, 4, 4, 4, 2, 2, 3, 3, 3, 4, 4, 4, 5, 2, 3, 3,
+        3, 4, 4, 4, 5, 5
+    ]
+    private static let LATEST_CYCLE: [UInt8 x TIMING_SLOTS] = [
+        113, 11, 15, 21, 9, 15, 21, 9, 15, 111, 9, 13, 19, 113, 13, 19,
+        113, 13, 9, 13, 17, 111, 11, 17, 111, 11, 17, 13, 17, 21, 9, 15,
+        21, 9, 15, 21, 19, 111, 9, 15, 21, 9, 15, 21, 9, 113, 11, 15,
+        21, 9, 15, 21, 9, 15
+    ]
+
+    // Stage every row in the inactive bank or block the frame.
+    @calls(PlayerRasterDriver.admit)
+    @extern static func stage()
+
+    // Charge the top row directly. Later writes must fit their release and deadline windows.
+    private static func admit() -> Bool {
+        if PlayerRasterDriver.playerPart == 0 {
+            FrameDriver.cost += UInt16(ROW_TOP_COST[PlayerRasterDriver.playerCount])
+            return true
+        }
+        if PlayerRasterDriver.playerCount == 0 { return true }
+        // Flow and window preparation have validated the scene, part and both counts.
+        let row: UInt8 = ROW_SCENE_OFFSET[UInt8(SceneLoader.baseScene)] + PlayerRasterDriver.playerPart
+        let base: UInt8 = ROW_BASE[row]
+        // Only the hardware timing slot includes the scene prefix.
+        var line: UInt8
+        @zeropage var index: UInt8 = 0
+        var slot: UInt8 = ROW_PLAYER_OFFSET[rowOwnCount]
+        while index < PlayerRasterDriver.playerCount {
+            line = base + EARLIEST_LINE[slot]
+            if rowReleaseLine[index] > line {
+                return false
+            }
+            if rowReleaseLine[index] == line && rowReleaseCycle[index] > EARLIEST_CYCLE[slot] {
+                return false
+            }
+            line = base + LATEST_LINE[slot]
+            if rowDeadlineLine[index] < line {
+                return false
+            }
+            if rowDeadlineLine[index] == line && rowDeadlineCycle[index] < LATEST_CYCLE[slot] {
+                return false
+            }
+            index += 1
+            slot += 1
+        }
+        return true
+    }
+}

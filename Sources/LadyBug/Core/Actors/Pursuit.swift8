@@ -1,0 +1,89 @@
+//
+// Pursuit.swift8
+// LadyBug
+//
+// Pursuit chooses whether each insect chases, follows or wanders.
+//
+// Ownership: chase timing and pursuit mode.
+// Dependencies: World paths, actors, level settings and random input.
+//
+
+struct Pursuit {
+    // The arcade starts every life with this timer value (verified in MAME).
+    private static let MODE_START: UInt8 = 0xB3
+    // Exclude NONE when choosing a random direction.
+    private static let DIRECTIONS: UInt8 = 4
+    // Chases gain one second per 16 seconds alive, up to 18 seconds at age 240.
+    private static let BASE_CHASE_SECONDS: UInt8 = 3
+    private static let CHASE_AGE_SHIFT: UInt8 = 4
+    // Rows follow Ladybug's facing direction. NONE uses the UP row.
+    // Insect k turns that direction counterclockwise by k + 1 quarter turns.
+    private static let FOLLOW: [[Dir]] = [
+        [Dir.LEFT, Dir.DOWN, Dir.RIGHT, Dir.UP],
+        [Dir.RIGHT, Dir.UP, Dir.LEFT, Dir.DOWN],
+        [Dir.DOWN, Dir.RIGHT, Dir.UP, Dir.LEFT],
+        [Dir.UP, Dir.LEFT, Dir.DOWN, Dir.RIGHT],
+        [Dir.LEFT, Dir.DOWN, Dir.RIGHT, Dir.UP]
+    ]
+
+    private var modeTimer: UInt8
+    private var chaseClock: UInt8
+    private var chaseNext: UInt8
+    private var chaseSeconds: [UInt8 x Insect.COUNT]
+
+    func reset() {
+        self.modeTimer = MODE_START
+        self.chaseClock = 0
+        self.chaseNext = 0
+        @unroll for k in 0..<Insect.COUNT {
+            self.chaseSeconds[k] = 0
+        }
+    }
+
+    func step(secondTicked: Bool) {
+        self.modeTimer -= 1
+        if secondTicked {
+            self.stepChases()
+        }
+    }
+
+    @inline func preferredFor(k: UInt8, herDir: Dir, cell: UInt8) -> Dir {
+        if self.isChasing(k: k) {
+            let d: Dir = World.paths.stepToward(cell: cell)
+            if d != Dir.NONE {
+                return d
+            }
+        }
+        if self.isFollowing() {
+            return FOLLOW[UInt8(herDir)][k]
+        }
+        return self.wander()
+    }
+
+    @inline private func isChasing(k: UInt8) -> Bool {
+        return self.chaseSeconds[k] != 0
+    }
+
+    @inline private func isFollowing() -> Bool {
+        return self.modeTimer >= World.levelConfig.followFrom
+    }
+
+    @inline private func wander() -> Dir {
+        return Dir(World.random.roll(n: DIRECTIONS))
+    }
+
+    private func stepChases() {
+        self.chaseClock += 1
+        @unroll for k in 0..<Insect.COUNT {
+            if self.chaseSeconds[k] != 0 {
+                self.chaseSeconds[k] -= 1
+            }
+        }
+        if (self.chaseClock & World.levelConfig.chaseMask) == World.levelConfig.chaseAt {
+            if self.chaseSeconds[self.chaseNext] == 0 {
+                self.chaseSeconds[self.chaseNext] = BASE_CHASE_SECONDS + (World.insectGroup.secondsAlive() >> CHASE_AGE_SHIFT)
+            }
+            self.chaseNext = (self.chaseNext + 1) & (Insect.COUNT - 1)
+        }
+    }
+}

@@ -1,0 +1,113 @@
+//
+// Score.swift8
+// LadyBug
+//
+// Score tracks points, high score and the heart multiplier.
+//
+// Ownership: decimal digits and multiplier progression.
+// Dependencies: Color and fixed scoring constants.
+//
+
+struct Score {
+    // Store scores as six decimal digits in units of ten points.
+    static let DIGITS: UInt8 = 6
+    private static let POINTS_PER_UNIT: UInt8 = 10
+    // The multiplier stops at five.
+    private static let NEXT_MULTIPLIER: [UInt8] = [0, 2, 3, 5, 0, 5]
+    private static let MULTIPLIER_MAX: UInt8 = 5
+    // Only a blue heart advances the multiplier.
+    private static let HEART_COLOR: Color = Color.BLUE
+
+    var digits: [UInt8 x DIGITS]
+    var highDigits: [UInt8 x DIGITS]
+    var multiplier: UInt8
+
+    func reset() {
+        @unroll for i in 0..<DIGITS {
+            self.digits[i] = 0
+        }
+        self.multiplier = 1
+    }
+
+    // The multiplied amount must fit within 1,000 units.
+    func addUnits(units: UInt8) {
+        var p: UInt16 = units
+        if self.multiplier == 2 {
+            p = p << 1
+        } else if self.multiplier == 3 {
+            p = p + (p << 1)
+        } else if self.multiplier == 5 {
+            p = p + (p << 2)
+        }
+        self.addUnmultipliedUnits(amount: p)
+    }
+
+    // Assume valid score digits. Callers split awards above 1,000 units.
+    func addUnmultipliedUnits(amount: UInt16) {
+        var hundreds: UInt8 = 0
+        while amount >= 100 {
+            amount -= 100
+            hundreds += 1
+        }
+        var tens: UInt8 = 0
+        while amount >= 10 {
+            amount -= 10
+            tens += 1
+        }
+        var carry: UInt8 = self.addDigit(i: 0, more: UInt8(amount), carry: 0)
+        carry = self.addDigit(i: 1, more: tens, carry: carry)
+        carry = self.addDigit(i: 2, more: hundreds, carry: carry)
+        @unroll for i in 3..<DIGITS {
+            guard carry != 0 else {                 // Higher digits stay unchanged.
+                return
+            }
+            carry = self.addDigit(i: i, more: 0, carry: carry)
+        }
+        if carry != 0 {
+            for i in 0..<DIGITS {
+                self.digits[i] = 9 // Cap the score at 9,999,990 points.
+            }
+        }
+    }
+
+    private func addDigit(i: UInt8, more: UInt8, carry: UInt8) -> UInt8 {
+        let d: UInt8 = self.digits[i] + more + carry
+        if d >= 10 {
+            self.digits[i] = d - 10
+            return 1
+        }
+        self.digits[i] = d
+        return 0
+    }
+
+    func heart(color: Color) -> Bool {
+        if color != HEART_COLOR || self.multiplier >= MULTIPLIER_MAX {
+            return false
+        }
+        self.multiplier = NEXT_MULTIPLIER[self.multiplier]
+        return true
+    }
+
+    func resetMultiplier() {
+        self.multiplier = 1
+    }
+
+    func updateHigh() {
+        var i: UInt8 = DIGITS
+        // Compare the most significant digits first.
+        while i != 0 {
+            i -= 1
+            if self.digits[i] < self.highDigits[i] { return }
+            if self.digits[i] > self.highDigits[i] {
+                for k in 0..<DIGITS {
+                    self.highDigits[k] = self.digits[k]
+                }
+                return
+            }
+        }
+    }
+
+    @inline static func pointsFromUnits(units: UInt16) -> UInt16 {
+        return (units << 3) + (units << 1) // Ten points per unit.
+    }
+}

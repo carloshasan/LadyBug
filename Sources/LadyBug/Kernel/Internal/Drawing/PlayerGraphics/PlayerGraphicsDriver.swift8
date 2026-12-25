@@ -1,0 +1,50 @@
+//
+// PlayerGraphicsDriver.swift8
+// LadyBug
+//
+// PlayerGraphicsDriver submits images and stages pixels in PMG memory.
+//
+// Ownership: image descriptors, player allocation and bank staging.
+// Dependencies: image recipes, scene bands and shared foreground scratch.
+//
+
+struct PlayerGraphicsDriver {
+    static let PLAYER_COUNT: UInt8 = 4
+    static let OBJECT_CAPACITY: UInt8 = 16
+
+    // Raster planning and PMG staging share these descriptors.
+    static var objectColor: [UInt8 x OBJECT_CAPACITY]
+    static var objectPlayer: [UInt8 x OBJECT_CAPACITY]
+    static var objectSource: [UInt8 x 2 * OBJECT_CAPACITY]
+    static var objectFirst: [UInt8 x 2 * OBJECT_CAPACITY]
+    static var objectLength: [UInt8 x 2 * OBJECT_CAPACITY]
+    static var objectX: [UInt8 x OBJECT_CAPACITY]
+    static var objectFirstBand: [UInt8 x OBJECT_CAPACITY]
+    static var objectEndBand: [UInt8 x OBJECT_CAPACITY]
+    static var objectCount: UInt8
+    static var submittedBlend: [UInt8 x RasterEngine.ROW_COUNT]
+
+    // Capacities of the PMG banks and the full-byte line-to-band lookup.
+    private static let BANK_COUNT: UInt8 = 2
+    private static let BAND_LOOKUP_SIZE: UInt16 = 256
+
+    // Fixed Board placement in content scanlines, relative to the PMG origin.
+    static let RETAINED_LINE: UInt8 = 104
+    private static var retainedX: UInt8
+
+    // Per-plane submission scratch.
+    private static var plane: UInt8
+    private static var first: UInt8
+    private static var firstBand: UInt8
+    private static var endBand: UInt8
+    private static var player: UInt8
+
+    // Submit the image planes using the active palette.
+    @extern static func submit(image: UInt8, x: UInt8, line: UInt8)
+
+    // Retain the image in both PMG banks during scene entry.
+    @extern static func retain()
+
+    // Queue a visibility change. Rejected changes remain pending for retry.
+    @extern static func setRetainedVisible(visible: Bool)
+}

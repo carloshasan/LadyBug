@@ -1,0 +1,41 @@
+//
+// DemoPlayer.swift8
+// LadyBug
+//
+// DemoPlayer steers Ladybug around walls and skulls during the demo.
+//
+// Ownership: held controls and direction choices at cell centers.
+// Dependencies: Ladybug, maze, pickups, controls and random input.
+//
+
+struct DemoPlayer {
+    private var controls: UInt8
+
+    private static let DIRECTIONS: UInt8 = 4
+
+    func nextControls() -> UInt8 {
+        if !World.ladybug.body.atCentre() {
+            return self.controls
+        }
+        // Wall and pickup checks share the same cell coordinates.
+        let cx: UInt8 = World.ladybug.body.cx()
+        let cy: UInt8 = World.ladybug.body.cy()
+        let cell: UInt8 = Maze.cellIndex(cx: cx, cy: cy)
+        let ways: UInt8 = Maze.WALLS[cy][cx] ^ ((1 << DIRECTIONS) - 1)
+        let reverse: Dir = Dir.opposite(d: World.ladybug.body.dir)
+        self.controls = 0
+        var candidate: UInt8 = World.random.roll(n: DIRECTIONS)
+        var remaining: UInt8 = DIRECTIONS
+        while remaining != 0 {
+            if ways & Maze.DIR_BIT[candidate] != 0 {
+                if World.pickups.grid[cell + Maze.DIR_STEP[candidate]] != Pickup.SKULL {
+                    self.controls = Maze.DIR_BIT[candidate]
+                    if candidate != UInt8(reverse) { break }
+                }
+            }
+            candidate = (candidate + 1) & (DIRECTIONS - 1)
+            remaining -= 1
+        }
+        return self.controls
+    }
+}

@@ -1,0 +1,56 @@
+//
+// Types.swift8
+// LadyBug
+//
+// Shared directions, colors, controls and sound cues.
+//
+// Ownership: direction queries and shared values.
+// Dependencies: fixed values and direction tables.
+//
+
+enum Dir: UInt8 {
+    case UP, DOWN, LEFT, RIGHT, NONE
+
+    private static let OPPOSITE: [Dir] = [Dir.DOWN, Dir.UP, Dir.RIGHT, Dir.LEFT, Dir.NONE]
+
+    @inline static func opposite(d: Dir) -> Dir {
+        return OPPOSITE[UInt8(d)]
+    }
+
+    // UP and DOWN precede the horizontal directions and NONE.
+    @inline static func isVertical(d: Dir) -> Bool {
+        return UInt8(d) < UInt8(Dir.LEFT)
+    }
+}
+
+enum Color: UInt8 {
+    case RED = 0
+    case YELLOW = 1
+    case BLUE = 2
+}
+
+struct Controls {
+    static let UP: UInt8 = 1
+    static let DOWN: UInt8 = 2
+    static let LEFT: UInt8 = 4
+    static let RIGHT: UInt8 = 8
+    static let START: UInt8 = 16
+}
+
+struct Sfx {
+    static let FLOWER: UInt16 = 1 << 0
+    static let LETTER: UInt16 = 1 << 1
+    static let TURNSTILE: UInt16 = 1 << 2
+    static let SKULL_KILL: UInt16 = 1 << 3
+    static let VEGETABLE: UInt16 = 1 << 4
+    static let DEATH: UInt16 = 1 << 5
+    static let LEVEL_CLEAR: UInt16 = 1 << 6
+    static let EXTRA: UInt16 = 1 << 7
+    static let SPECIAL: UInt16 = 1 << 8
+    static let WARNING: UInt16 = 1 << 9
+    static let TICK: UInt16 = 1 << 10
+    static let MULTIPLIER: UInt16 = 1 << 11
+    static let HEART: UInt16 = 1 << 12
+    static let LEVEL_CARD: UInt16 = 1 << 13
+    static let LEVEL_START: UInt16 = 1 << 14
+}

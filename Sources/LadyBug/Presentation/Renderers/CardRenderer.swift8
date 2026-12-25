@@ -1,0 +1,115 @@
+//
+// CardRenderer.swift8
+// LadyBug
+//
+// CardRenderer draws the center of each normal card.
+//
+// Ownership: text and artwork placement on entry.
+// Dependencies: CardView, FrameView, card and pickup assets, Decimal and GraphicsDriver.
+//
+
+struct CardRenderer {
+
+    static func render() {
+        renderHeading()
+        renderVegetable()
+        renderPickups()
+        renderMessage()
+    }
+
+    @inline private static func renderHeading() {
+        let partX: UInt8 = FrameView.data.level < 10
+            ? CardView.Layout.PART_ONE_DIGIT_X : CardView.Layout.PART_TWO_DIGITS_X
+        text(
+            start: CardAssets.PART_START,
+            count: CardAssets.PART_CHARACTERS,
+            x: partX,
+            line: CardView.Layout.PART_LINE,
+            ink: GraphicsDriver.Ink.PF2 | GraphicsDriver.Ink.GLYPH_PF3
+        )
+        number(
+            value: UInt16(FrameView.data.level),
+            x: partX + CardView.Layout.LEVEL_OFFSET_X,
+            line: CardView.Layout.PART_LINE,
+            ink: GraphicsDriver.Ink.PF2 | GraphicsDriver.Ink.GLYPH_PF3
+        )
+    }
+
+    @inline private static func renderVegetable() {
+        pickup(value: PickupAssets.vegetableID(kind: CardView.data.kind),
+            x: CardView.Layout.VALUE_X, line: CardView.Layout.VEGETABLE_DECAL_LINE)
+        number(
+            value: FrameView.data.points,
+            x: CardView.Layout.VALUE_X + CardView.Layout.VALUE_OFFSET_X,
+            line: CardView.Layout.VALUE_LINE,
+            ink: GraphicsDriver.Ink.PF2
+        )
+        let index: UInt8 = UInt8(CardView.data.kind)
+        text(
+            start: CardAssets.NAME_START[index],
+            count: CardAssets.NAME_LENGTH[index],
+            x: CardView.Layout.NAME_X[index],
+            line: CardView.Layout.NAME_LINE,
+            ink: GraphicsDriver.Ink.PF2 | GraphicsDriver.Ink.GLYPH_PF3
+        )
+        let image: UInt8 = ImageSelectionAssets.VEGETABLE[UInt8(CardView.data.kind)]
+        if image != 255 {
+            GraphicsDriver.drawPlayerImage(image: image, x: CardView.Layout.VALUE_X, line: CardView.Layout.VEGETABLE_IMAGE_LINE)
+        }
+    }
+
+    @inline private static func renderPickups() {
+        for index in 0..<CardView.data.skulls {
+            pickup(
+                value: UInt8(Pickup.SKULL),
+                x: CardView.Layout.PICKUP_X[CardView.data.skulls] + index * CardView.Layout.PICKUP_PITCH_X,
+                line: CardView.Layout.SKULL_LINE
+            )
+        }
+        for index in 0..<CardView.Layout.LETTERS {
+            pickup(
+                value: UInt8(CardView.data.letters[index]),
+                x: CardView.Layout.PICKUP_X[CardView.Layout.LETTERS] + index * CardView.Layout.PICKUP_PITCH_X,
+                line: CardView.Layout.LETTER_LINE
+            )
+        }
+    }
+
+    @inline private static func renderMessage() {
+        text(
+            start: CardAssets.LUCK_START,
+            count: CardAssets.LUCK_CHARACTERS,
+            x: CardView.Layout.LUCK_X,
+            line: CardView.Layout.LUCK_LINE,
+            ink: GraphicsDriver.Ink.PF2 | GraphicsDriver.Ink.GLYPH_PF3
+        )
+    }
+
+    private static func text(start: UInt8, count: UInt8, x: UInt8, line: UInt8, ink: UInt8) {
+        for index in 0..<count {
+            GraphicsDriver.drawGlyph(character: CardAssets.TEXT[start + index], x: x +
+                index * BitmapFontAssets.TEXT_PITCH,
+                line: line, ink: ink)
+        }
+    }
+
+    private static func number(value: UInt16, x: UInt8, line: UInt8, ink: UInt8) {
+        Decimal.remaining = value
+        var column: UInt8 = x
+        var shown: Bool = false
+        for index in 0..<Decimal.DIGITS {
+            let digit: UInt8 = Decimal.takeDigit(index: index)
+            if digit != 0 || shown || index == Decimal.DIGITS - 1 {
+                GraphicsDriver.drawGlyph(character: '0' + digit, x: column, line: line, ink: ink)
+                column += BitmapFontAssets.TEXT_PITCH
+                shown = true
+            }
+        }
+    }
+
+    private static func pickup(value: UInt8, x: UInt8, line: UInt8) {
+        let index: UInt8 = value << 1
+        GraphicsDriver.drawDecal(leftHalf: PickupAssets.DECAL_HALVES[index],
+            rightHalf: PickupAssets.DECAL_HALVES[index + 1], x: x, line: line - 1)
+    }
+}

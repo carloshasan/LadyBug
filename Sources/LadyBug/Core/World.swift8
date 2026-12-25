@@ -1,0 +1,57 @@
+//
+// World.swift8
+// LadyBug
+//
+// World stores the game components.
+//
+// Ownership: static storage and power-on reset.
+// Dependencies: Core components.
+//
+
+// Insects and turnstiles use fixed arrays. Other components use direct storage.
+// Frame checks use linked symbols, including private fields.
+
+struct World {
+    @direct static var game: Game
+
+    // Attract screens
+    @direct static var titleScreen: TitleScreen
+    @direct static var instructionScreen: InstructionScreen
+    @direct static var demoPlayer: DemoPlayer
+
+    // Actors and pursuit
+    @direct static var ladybug: Ladybug
+    static var insects: [Insect x Insect.COUNT]
+    @direct static var insectGroup: InsectGroup
+    @direct static var pursuit: Pursuit
+    @direct static var paths: Paths
+
+    // Playfield
+    @direct static var board: Board
+    @direct static var maze: Maze
+    static var turnstiles: [Turnstile x Turnstile.COUNT]
+    @direct static var pickups: Pickups
+    @direct static var placement: Placement
+    @direct static var nest: Nest
+    @direct static var vegetable: Vegetable
+    @direct static var boardChanges: BoardChanges
+
+    // Rules
+    @direct static var levelConfig: LevelConfig
+    @direct static var timeBar: TimeBar
+    @direct static var colorCycle: ColorCycle
+    @direct static var score: Score
+    @direct static var lives: Lives
+    @direct static var letters: Letters
+    @direct static var cheats: Cheats
+
+    // Input and randomness
+    @direct static var input: Input
+    @direct static var random: Random
+
+    // Restore nonzero defaults after startup clears memory.
+    static func reset() {
+        World.paths.reset()
+        World.game.init(seed: 0x1234)
+    }
+}

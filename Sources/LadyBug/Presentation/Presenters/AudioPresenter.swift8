@@ -1,0 +1,98 @@
+//
+// AudioPresenter.swift8
+// LadyBug
+//
+// AudioPresenter selects sound cues independently of screen updates.
+//
+// Ownership: pending cues, cue priority and title silence retries.
+// Dependencies: game modes, sound cues and SoundDriver.
+//
+
+struct AudioPresenter {
+    private struct Cue {
+        var mask: UInt16
+        var sound: SoundDriver.Sound
+    }
+
+    private static var silencePending: Bool
+    // Repeated cues share one pending request.
+    private static var pending: UInt16
+    private static let CUES_SIZE: UInt8 = 14
+    private static let ENTRY_CUES: UInt16 = Sfx.LEVEL_CARD | Sfx.LEVEL_START
+    private static let ENTRY_CUES_START: UInt8 = CUES_SIZE - 2
+    // The last two cues take priority on entry. Otherwise, death comes first.
+    private static let CUES: [Cue x CUES_SIZE] = [
+        Cue(mask: Sfx.DEATH, sound: SoundDriver.Sound.DEAD),
+        Cue(mask: Sfx.LEVEL_CLEAR, sound: SoundDriver.Sound.LEVEL_CLEAR),
+        Cue(mask: Sfx.EXTRA, sound: SoundDriver.Sound.LETTERS),
+        Cue(mask: Sfx.SPECIAL, sound: SoundDriver.Sound.LETTERS),
+        Cue(mask: Sfx.TICK, sound: SoundDriver.Sound.TICK),
+        Cue(mask: Sfx.TURNSTILE, sound: SoundDriver.Sound.TURNSTILE),
+        Cue(mask: Sfx.WARNING, sound: SoundDriver.Sound.WARNING),
+        Cue(mask: Sfx.FLOWER, sound: SoundDriver.Sound.FLOWER),
+        Cue(mask: Sfx.LETTER, sound: SoundDriver.Sound.PICKUP),
+        Cue(mask: Sfx.HEART | Sfx.MULTIPLIER, sound: SoundDriver.Sound.PICKUP),
+        Cue(mask: Sfx.SKULL_KILL, sound: SoundDriver.Sound.SKULL),
+        Cue(mask: Sfx.VEGETABLE, sound: SoundDriver.Sound.VEGETABLE),
+        Cue(mask: Sfx.LEVEL_CARD, sound: SoundDriver.Sound.LEVEL_CARD),
+        Cue(mask: Sfx.LEVEL_START, sound: SoundDriver.Sound.LEVEL_START)
+    ]
+
+    // Request silence on title entry, including startup.
+    static func enterTitle() {
+        silencePending = true
+        submitTitleSilence()
+    }
+
+    // Retry until the sound driver accepts silence.
+    static func submitTitleSilence() {
+        guard silencePending else { return }
+        if SoundDriver.submit(sound: SoundDriver.Sound.SILENCE) { silencePending = false }
+    }
+
+    // Easter egg music waits until the driver accepts silence.
+    @inline static func submitEasterEggMusic() -> Bool {
+        return !silencePending && SoundDriver.submit(sound: SoundDriver.Sound.VEGETABLE)
+    }
+
+    // Gameplay audio is idle when no cues are pending and the driver is idle.
+    static func isGameplayAudioIdle() -> Bool {
+        return pending == 0 && SoundDriver.isIdle()
+    }
+
+    static func submitCoinPickup() {
+        SoundDriver.submit(sound: SoundDriver.Sound.FLOWER)
+    }
+
+    static func submitReward(word: Letters.Word) -> Bool {
+        if word == Letters.Word.EXTRA { return SoundDriver.submit(sound: SoundDriver.Sound.FANFARE) }
+        return SoundDriver.submit(sound: SoundDriver.Sound.SPECIAL)
+    }
+
+    // Try one cue, giving entry sounds priority. Keep it pending if the driver is busy.
+    static func submitPendingCue() {
+        if pending == 0 { return }
+        var index: UInt8 = 0
+        if (pending & ENTRY_CUES) != 0 { index = ENTRY_CUES_START }
+        while index < CUES_SIZE {
+            if (pending & CUES[index].mask) != 0 {
+                if SoundDriver.submit(sound: CUES[index].sound) { pending &= CUES[index].mask ^ 0xffff }
+                return
+            }
+            index += 1
+        }
+    }
+
+    // Capture sound cues and return true if an entry sound is pending.
+    static func captureCues(mode: Game.Mode, cues: UInt16) -> Bool {
+        // Core orders CARD..FANFARE contiguously: card, play, clear, dead, fanfare.
+        // Title, instruction, demo and game over discard gameplay cues.
+        if UInt8(mode) < UInt8(Game.Mode.CARD) || UInt8(mode) > UInt8(Game.Mode.FANFARE) {
+            pending = 0
+            return false
+        }
+        pending |= cues
+        if mode == Game.Mode.FANFARE { pending &= Sfx.EXTRA | Sfx.SPECIAL }
+        return (pending & ENTRY_CUES) != 0
+    }
+}

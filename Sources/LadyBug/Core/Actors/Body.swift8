@@ -1,0 +1,58 @@
+//
+// Body.swift8
+// LadyBug
+//
+// Body tracks an actor's position, facing and animation.
+//
+// Ownership: lane coordinates, direction and movement animation.
+// Dependencies: Maze geometry and Dir.
+//
+
+struct Body {
+    var x: UInt8
+    var y: UInt8
+    var dir: Dir
+    var anim: UInt8
+
+    func place(cx: UInt8, cy: UInt8) {
+        self.x = Maze.CENTRE_X[cx]
+        self.y = Maze.centreY(cy: cy)
+    }
+
+    func placeAt(x: UInt8, y: UInt8) {
+        self.x = x
+        self.y = y
+    }
+
+    func face(d: Dir) {
+        self.dir = d
+        self.anim = 0
+    }
+
+    func animate() {
+        self.anim += 1
+    }
+
+    @inline func step(d: Dir) {
+        self.x += Maze.DIR_DX[UInt8(d)]
+        self.y += Maze.DIR_DY[UInt8(d)]
+        self.anim += 1
+    }
+
+    @inline func cx() -> UInt8 {
+        return Maze.CELL_X[self.x]
+    }
+
+    @inline func cy() -> UInt8 {
+        return Maze.cellY(y: self.y)
+    }
+
+    @inline func atCentre() -> Bool {
+        return Maze.OFF_X[self.x] == 0 && Maze.offY(y: self.y) == 0
+    }
+
+    // Nearest cell for maze and pursuit lookups.
+    @inline func cell() -> UInt8 {
+        return Maze.cellIndex(cx: self.cx(), cy: self.cy())
+    }
+}

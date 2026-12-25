@@ -1,0 +1,89 @@
+//
+// LevelConfig.swift8
+// LadyBug
+//
+// LevelConfig selects the gameplay settings for each level.
+//
+// Ownership: active timing, speed, species and pickup settings.
+// Dependencies: fixed level tables, Insect and Vegetable.
+//
+
+struct LevelConfig {
+    // Levels after 19 reuse the final row of each difficulty table.
+    private static let LEVELS: UInt8 = 19
+    // Wrap the starting index so four consecutive species fit in the table.
+    private static let MIXED_FIRST: UInt8 = 5
+    private static let TIME_BAR_TICK_FRAMES: [UInt8] = [
+        11,  8,  8,  8,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
+         4,  4,  4
+    ]
+    // Starting speed for each life, indexed into InsectGroup.SPEEDS.
+    private static let INSECT_SPEED_STEP: [UInt8] = [
+         0,  0,  2,  4,  1,  3,  5,  6,  8,  5,  7,  9, 10, 11,  8, 12,
+        13, 14, 15
+    ]
+    // Minimum follow timer for even and odd levels, respectively.
+    private static let FOLLOW_FROM: [UInt8] = [36, 144]
+    private static let SKULLS: [UInt8] = [
+        2, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5,
+        6, 6, 6
+    ]
+    // A chase can start when the masked chase clock matches CHASE_AT.
+    private static let CHASE_MASK: [UInt8] = [
+        7, 7, 7, 3, 7, 7, 7, 7, 7, 3, 7, 3, 3, 3, 1, 1,
+        1, 1, 1
+    ]
+    // Chase timing from arcade ROM addresses 0x4788 and 0x47A6.
+    private static let CHASE_AT: [UInt8] = [
+        5, 5, 4, 3, 5, 5, 4, 5, 4, 3, 4, 3, 2, 2, 1, 1,
+        1, 1, 1
+    ]
+    // Mixed levels use arcade order, swapping the third and fourth species.
+    private static let ARCADE_SPECIES: [Insect.Species] = [
+        Insect.Species.BEETLE, Insect.Species.ANT, Insect.Species.DUNG_BEETLE, Insect.Species.PRAYING_MANTIS,
+        Insect.Species.RHINO_BEETLE, Insect.Species.BEE, Insect.Species.COCOON, Insect.Species.CATERPILLAR
+    ]
+
+    // Active timing and pursuit settings.
+    var timeBarTickFrames: UInt8
+    var insectSpeedStep: UInt8
+    var followFrom: UInt8
+    var chaseMask: UInt8
+    var chaseAt: UInt8
+
+    // Board contents and species selection.
+    var skulls: UInt8
+    var insectSpecies: Insect.Species
+    private var mixedSpecies: Bool
+    private var mixedFirst: UInt8
+    var vegetableKind: Vegetable.Kind
+
+    func load(level: UInt8) {
+        let row: UInt8 = (level >= LEVELS ? LEVELS : level) - 1
+        self.timeBarTickFrames = TIME_BAR_TICK_FRAMES[row]
+        self.insectSpeedStep = INSECT_SPEED_STEP[row]
+        self.followFrom = FOLLOW_FROM[level & 1]
+        self.chaseMask = CHASE_MASK[row]
+        self.chaseAt = CHASE_AT[row]
+        self.skulls = SKULLS[row]
+        self.mixedSpecies = level > Insect.SPECIES_COUNT
+        if self.mixedSpecies {
+            self.mixedFirst = (level - 1) & (Insect.SPECIES_COUNT - 1)
+            if self.mixedFirst >= MIXED_FIRST {
+                self.mixedFirst -= MIXED_FIRST
+            }
+            self.insectSpecies = ARCADE_SPECIES[self.mixedFirst]
+        } else {
+            self.mixedFirst = 0
+            self.insectSpecies = Insect.Species(level - 1)
+        }
+        self.vegetableKind = level < Vegetable.KIND_COUNT ? Vegetable.Kind(level - 1) : Vegetable.Kind.HORSERADISH
+    }
+
+    func speciesOf(k: UInt8) -> Insect.Species {
+        guard self.mixedSpecies else {
+            return self.insectSpecies
+        }
+        return ARCADE_SPECIES[self.mixedFirst + k]
+    }
+}

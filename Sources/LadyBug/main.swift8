@@ -1,0 +1,73 @@
+//
+// main.swift8
+//
+// Lady Bug arcade game for Atari XL/XE
+//
+// Homebrew conversion by Carlos Hasan
+//
+// Ownership: startup, input commands and the main game loop.
+// Dependencies: World, Presentation and Kernel drivers.
+//
+
+struct LadyBugApplication {
+    // Initialize drivers, reset Core and show the first scene.
+    static func initialize() {
+        GraphicsDriver.initialize()
+        SoundDriver.initialize()
+        InputDriver.initialize()
+        World.reset()
+        Presentation.enter()
+    }
+
+    // Run one simulation tick per elapsed refresh.
+    static func run() {
+        var clock: UInt8 = GraphicsDriver.vblankClock()
+        while true {
+            GraphicsDriver.waitForClockChange(after: clock)
+            while clock != GraphicsDriver.vblankClock() && !Presentation.isEnteringPlay() {
+                clock += 1
+                step(clock: clock)
+            }
+            let resynchronizeClock: Bool = Presentation.submit()
+            if resynchronizeClock {
+                // Exclude scene loading time from the simulation.
+                clock = GraphicsDriver.vblankClock()
+            }
+        }
+    }
+
+    // Process input and advance Core and Presentation by one tick.
+    private static func step(clock: UInt8) {
+        applyCheat(key: InputDriver.readKey())
+        World.game.step(controls: InputDriver.stick | (InputDriver.start ? Controls.START : 0))
+        Presentation.step(clock: clock)
+    }
+
+    // Submit cheat sounds before the next game step clears them.
+    @inline private static func applyCheat(key: InputDriver.KeyCode) {
+        guard key != InputDriver.KeyCode.NONE else { return }
+        if key == InputDriver.KeyCode.I {
+            World.game.cheat(command: Cheats.Command.INVINCIBLE)
+        } else if key == InputDriver.KeyCode.L {
+            World.game.cheat(command: Cheats.Command.INFINITE_LIVES)
+        } else if key == InputDriver.KeyCode.X && World.game.mode == Game.Mode.PLAY {
+            World.game.cheat(command: Cheats.Command.EXTRA)
+            Presentation.submitAudio()
+        } else if key == InputDriver.KeyCode.P && World.game.mode == Game.Mode.PLAY {
+            World.game.cheat(command: Cheats.Command.SPECIAL)
+            Presentation.submitAudio()
+        } else if key == InputDriver.KeyCode.N
+            && (World.game.mode == Game.Mode.CARD
+            || World.game.mode == Game.Mode.PLAY) {
+            World.game.cheat(command: Cheats.Command.NEXT_LEVEL)
+            if World.cheats.jumpLevel != 0 {
+                Presentation.reset()
+            }
+        }
+    }
+}
+
+func main() {
+    LadyBugApplication.initialize()
+    LadyBugApplication.run()
+}

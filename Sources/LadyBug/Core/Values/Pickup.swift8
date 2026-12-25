@@ -1,0 +1,31 @@
+//
+// Pickup.swift8
+// LadyBug
+//
+// Pickup defines maze cell contents and collection rules.
+//
+// Ownership: pickup encoding, reach and letter indices.
+// Dependencies: letter order shared with Letters.
+//
+
+enum Pickup: UInt8 {
+    case NONE, FLOWER, SKULL, HEART
+
+    // Keep letters in the same order as the columns in Letters.LETTER_BIT.
+    case LETTER_S, LETTER_P, LETTER_E, LETTER_C, LETTER_I, LETTER_A, LETTER_L
+    case LETTER_X, LETTER_T, LETTER_R
+
+    static let COUNT: UInt8 = UInt8(Pickup.LETTER_R) + 1
+    static let DISC_PAUSE_FRAMES: UInt8 = 30
+    static let REACH: UInt8 = 4
+    static let FLOWER_UNITS: UInt8 = 1
+    private static let FLOWER_REACH: UInt8 = 2
+
+    @inline static func letterIndex(pickup: Pickup) -> UInt8 {
+        return UInt8(pickup) - UInt8(Pickup.LETTER_S)
+    }
+
+    @inline static func reach(pickup: Pickup) -> UInt8 {
+        return pickup == Pickup.FLOWER ? FLOWER_REACH : REACH
+    }
+}

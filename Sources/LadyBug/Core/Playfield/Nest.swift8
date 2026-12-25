@@ -1,0 +1,46 @@
+//
+// Nest.swift8
+// LadyBug
+//
+// Nest manages waiting insects and their release.
+//
+// Ownership: release count and nest lifecycle.
+// Dependencies: World insects, vegetable and level settings.
+//
+
+// The vegetable appears after the fourth release.
+struct Nest {
+    static let CX: UInt8 = 5
+    static let CY: UInt8 = 5
+
+    private var released: UInt8
+
+    func reset() {
+        self.released = 0
+        self.fill()
+    }
+
+    func release() {
+        if World.insectGroup.releaseWaiting() {
+            self.released += 1
+            self.fill()
+        }
+    }
+
+    func insectDied() {
+        self.released -= 1
+        World.vegetable.remove()
+        self.fill()
+    }
+
+    private func fill() {
+        if World.insectGroup.hasWaiting() {
+            return
+        }
+        if self.released < Insect.COUNT {
+            World.insectGroup.waitNext(cx: CX, cy: CY)
+        } else {
+            World.vegetable.show()
+        }
+    }
+}

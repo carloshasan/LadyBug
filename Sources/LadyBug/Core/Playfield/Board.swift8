@@ -1,0 +1,169 @@
+//
+// Board.swift8
+// LadyBug
+//
+// Board advances active play by one tick.
+//
+// Ownership: collision order, pickup pauses and sound cues.
+// Dependencies: World actors, pickups, rules and board changes.
+//
+
+struct Board {
+    enum Result: UInt8 {
+        case NONE = 0
+        // Contact with an insect.
+        case DIED = 1
+        case DIED_ON_SKULL = 2
+        case EXTRA = 3
+        case SPECIAL = 4
+        // All flowers, letters and hearts are gone.
+        case CLEARED = 5
+    }
+
+    // Base score units for letters and hearts by color.
+    private static let DISC_UNITS_BY_COLOR: [UInt8] = [80, 30, 10]
+
+    var cues: UInt16
+    var pauseFrames: UInt8
+
+    func reset() {
+        self.pauseFrames = 0
+    }
+
+    func step(controls: UInt8) -> Result {
+        self.cues = 0
+        if self.pauseFrames != 0 {
+            self.pauseFrames -= 1
+            return Result.NONE
+        }
+        World.pursuit.step(secondTicked: World.insectGroup.stepAlive())
+        self.stepTimeBar()
+        World.colorCycle.step()
+        self.eatVegetable()
+        self.stepInsects()
+        if World.ladybug.move(controls: controls) != 0 {
+            self.cues |= Sfx.TURNSTILE
+        }
+        let event: Result = self.pickUp(cx: World.ladybug.body.cx(), cy: World.ladybug.body.cy())
+        if event != Result.NONE {
+            return event
+        }
+        if self.isTouched() {
+            return Result.DIED
+        }
+        if World.pickups.remaining == 0 {
+            return Result.CLEARED
+        }
+        return Result.NONE
+    }
+
+    // Show base points on the legend. Apply the multiplier on collection.
+    @inline static func flowerPoints() -> UInt16 {
+        return Score.pointsFromUnits(units: UInt16(Pickup.FLOWER_UNITS))
+    }
+
+    @inline static func discPoints(color: Color) -> UInt16 {
+        return Score.pointsFromUnits(units: UInt16(Board.discUnits(color: color)))
+    }
+
+    @inline private static func discUnits(color: Color) -> UInt8 {
+        return DISC_UNITS_BY_COLOR[UInt8(color)]
+    }
+
+    private func pickUp(cx: UInt8, cy: UInt8) -> Result {
+        let pickup: Pickup = World.pickups.at(cx: cx, cy: cy)
+        if pickup == Pickup.NONE || !World.ladybug.isNearCell(cx: cx, cy: cy, reach: Pickup.reach(pickup: pickup)) {
+            return Result.NONE
+        }
+        World.pickups.take(cx: cx, cy: cy)
+        if pickup == Pickup.SKULL {
+            return Result.DIED_ON_SKULL
+        }
+        return self.eat(pickup: pickup)
+    }
+
+    private func eat(pickup: Pickup) -> Result {
+        if pickup == Pickup.FLOWER {
+            World.score.addUnits(units: Pickup.FLOWER_UNITS)
+            self.cues |= Sfx.FLOWER
+            return Result.NONE
+        }
+        let color: Color = World.colorCycle.color()
+        World.score.addUnits(units: Board.discUnits(color: color))
+        if pickup == Pickup.HEART {
+            self.cues |= Sfx.HEART
+            if World.score.heart(color: color) {
+                self.cues |= Sfx.MULTIPLIER
+            }
+        } else {
+            self.cues |= Sfx.LETTER
+            let word: Letters.Word = World.letters.light(letter: Pickup.letterIndex(pickup: pickup), color: color)
+            if word == Letters.Word.EXTRA {
+                self.cues |= Sfx.EXTRA
+                return Result.EXTRA
+            }
+            if word == Letters.Word.SPECIAL {
+                self.cues |= Sfx.SPECIAL
+                return Result.SPECIAL
+            }
+        }
+        self.pauseFrames = Pickup.DISC_PAUSE_FRAMES
+        return Result.NONE
+    }
+
+    private func stepTimeBar() {
+        guard World.timeBar.step() else { return }
+        self.cues |= Sfx.TICK
+        if World.timeBar.atWarning() && World.insectGroup.hasWaiting() {
+            self.cues |= Sfx.WARNING
+        }
+        if World.timeBar.ticks == 0 { World.nest.release() }
+    }
+
+    private func stepInsects() {
+        World.paths.step(cx: World.ladybug.body.cx(), cy: World.ladybug.body.cy())
+        let move: Bool = World.insectGroup.advance()
+        let herDir: Dir = World.ladybug.body.dir
+        for k in 0..<Insect.COUNT {
+            if World.insects[k].startFrame() && move {
+                if World.insects[k].body.atCentre() {
+                    let cell: UInt8 = World.insects[k].body.cell()
+                    let preferred: Dir = World.pursuit.preferredFor(k: k, herDir: herDir, cell: cell)
+                    World.insects[k].turnAndStep(preferred: preferred, cell: cell)
+                } else {
+                    // Only a step between centers can arrive at a skull.
+                    World.insects[k].stepAhead()
+                    if World.insects[k].body.atCentre() { self.checkSkull(k: k) }
+                }
+            }
+        }
+    }
+
+    private func checkSkull(k: UInt8) {
+        let cx: UInt8 = World.insects[k].body.cx()
+        let cy: UInt8 = World.insects[k].body.cy()
+        if World.pickups.at(cx: cx, cy: cy) != Pickup.SKULL { return }
+        World.pickups.take(cx: cx, cy: cy)
+        World.insects[k].vanish()
+        World.nest.insectDied()
+        self.cues |= Sfx.SKULL_KILL
+    }
+
+    private func isTouched() -> Bool {
+        @unroll for k in 0..<Insect.COUNT {
+            if World.insects[k].isActive()
+                && World.ladybug.touches(x: World.insects[k].body.x, y: World.insects[k].body.y) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func eatVegetable() {
+        if World.vegetable.shown && World.ladybug.isNearCell(cx: Nest.CX, cy: Nest.CY, reach: Pickup.REACH) {
+            World.score.addUnmultipliedUnits(amount: World.vegetable.eatUnits())
+            self.cues |= Sfx.VEGETABLE
+            World.insectGroup.freezeActive(frames: Vegetable.FREEZE_FRAMES)
+        }
+    }
+}

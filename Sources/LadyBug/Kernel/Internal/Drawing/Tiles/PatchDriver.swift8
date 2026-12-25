@@ -1,0 +1,14 @@
+//
+// PatchDriver.swift8
+// LadyBug
+//
+// PatchDriver queues changed bytes from a screen patch.
+//
+// Ownership: patch decoding, tile shadows and transfer requests.
+// Dependencies: scene pointers, patch records and drawing scratch.
+//
+
+struct PatchDriver {
+    // In an open frame, queue changed bytes and update the tile map shadow.
+    @extern static func draw(patch: UInt8)
+}

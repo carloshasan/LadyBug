@@ -1,0 +1,312 @@
+//
+// Game.swift8
+// LadyBug
+//
+// Game coordinates the attract loop, play and level transitions.
+//
+// Ownership: mode, level, clocks, waits and sound cues.
+// Dependencies: World components and board results.
+//
+
+struct Game {
+    enum Mode: UInt8 {
+        case TITLE = 0
+        case INSTRUCTION = 1
+        case DEMO = 2
+        case CARD = 3
+        case PLAY = 4
+        // Freeze the board while the tune plays.
+        case CLEAR = 5
+        case DEAD = 6
+        // Grant the reward after the fanfare.
+        case FANFARE = 7
+        case OVER = 8
+    }
+
+    static let LEVEL_FIRST: UInt8 = 1
+    // Repeat the final level instead of wrapping to zero.
+    private static let LEVEL_MAX: UInt8 = 255
+    private static let DEMO_LEVEL_COUNT: UInt8 = 18
+    // SPECIAL grants ten unmultiplied awards of 10,000 points.
+    private static let SPECIAL_BONUS_UNITS: UInt16 = 1000
+    private static let SPECIAL_FANFARE_TICKS: UInt16 = 510
+    private static let EXTRA_FANFARE_TICKS: UInt16 = 505
+    // Duration in simulation ticks by mode. Zero disables the countdown.
+    private static let MODE_FRAMES: [UInt16] = [450, 1440, 1200, 180, 0, 90, 240, SPECIAL_FANFARE_TICKS, 296]
+
+    var mode: Game.Mode
+    var level: UInt8
+    var fanfareWord: Letters.Word
+    var clock: UInt16
+    private var wait: UInt16
+    // Sound cues for this tick.
+    var sfx: UInt16
+
+    func init(seed: UInt16) {
+        World.random.seed(value: seed)
+        self.clock = 0
+        World.score.reset()
+        World.lives.reset()
+        self.enterAttract(mode: Game.Mode.TITLE)
+    }
+
+    private func startGame(level: UInt8) {
+        self.level = level
+        World.score.reset()
+        World.lives.reset()
+        self.resetLetters()
+        self.fanfareWord = Letters.Word.EXTRA
+        self.startLevel()
+    }
+
+    func cheat(command: Cheats.Command) {
+        World.cheats.apply(command: command, level: self.level)
+        if command == Cheats.Command.EXTRA && self.mode == Mode.PLAY {
+            World.letters.complete(word: Letters.Word.EXTRA)
+            self.beginFanfare(word: Letters.Word.EXTRA)
+            self.sfx |= Sfx.EXTRA
+        } else if command == Cheats.Command.SPECIAL && self.mode == Mode.PLAY {
+            World.letters.complete(word: Letters.Word.SPECIAL)
+            self.beginFanfare(word: Letters.Word.SPECIAL)
+            self.sfx |= Sfx.SPECIAL
+        }
+    }
+
+    private func takeJump() {
+        if self.mode == Mode.CARD || self.mode == Mode.PLAY {
+            self.level = World.cheats.jumpLevel
+            self.startLevel()
+        }
+        World.cheats.clearJump()
+    }
+
+    private func enterAttract(mode: Game.Mode) {
+        self.fanfareWord = Letters.Word.EXTRA
+        self.level = LEVEL_FIRST
+        World.levelConfig.load(level: self.level)
+        self.enter(mode: mode)
+        World.score.resetMultiplier()
+        self.resetLetters()
+        World.cheats.reset()
+        if mode == Mode.TITLE {
+            World.titleScreen.start()
+        } else {
+            World.instructionScreen.start()
+        }
+    }
+
+    func step(controls: UInt8) {
+        self.clock += 1
+        self.sfx = 0
+        World.boardChanges.clear()
+        World.random.newFrame()
+        if World.cheats.jumpLevel != 0 {
+            // Apply the jump after clearing changes so the new board is drawn.
+            self.takeJump()
+        }
+        World.input.read(controls: controls)
+        if self.wait != 0 {
+            self.wait -= 1
+        }
+        // The first three modes form the attract loop.
+        if UInt8(self.mode) <= UInt8(Mode.DEMO) {
+            // Keep the random sequence running from attract mode.
+            if World.input.isStartPressed() {
+                self.clock = 0
+                self.startGame(level: LEVEL_FIRST)
+                return
+            }
+            if self.mode == Mode.TITLE {
+                self.stepTitle()
+            } else if self.mode == Mode.INSTRUCTION {
+                self.stepInstruction()
+            } else {
+                self.stepDemo()
+            }
+        } else if self.mode == Mode.CARD {
+            self.stepCard()
+        } else if self.mode == Mode.PLAY {
+            self.stepPlay(controls: World.input.held())
+        } else if self.mode == Mode.CLEAR {
+            self.stepClear()
+        } else if self.mode == Mode.DEAD {
+            self.stepDead()
+        } else if self.mode == Mode.FANFARE {
+            self.stepFanfare()
+        } else if self.mode == Mode.OVER {
+            self.stepOver()
+        }
+    }
+
+    private func enter(mode: Game.Mode) {
+        self.mode = mode
+        self.wait = MODE_FRAMES[UInt8(mode)]
+    }
+
+    private func resetLetters() {
+        World.letters.reset(word: Letters.Word.SPECIAL)
+        World.letters.reset(word: Letters.Word.EXTRA)
+    }
+
+    private func stepTitle() {
+        World.titleScreen.step(clock: self.clock)
+        if self.isWaitOver() {
+            self.enterAttract(mode: Game.Mode.INSTRUCTION)
+        }
+    }
+
+    private func stepInstruction() {
+        World.instructionScreen.step(clock: self.clock)
+        self.sfx |= World.instructionScreen.cues
+        if self.isWaitOver() {
+            self.startDemo()
+        }
+    }
+
+    private func startDemo() {
+        self.startGame(level: World.random.roll(n: DEMO_LEVEL_COUNT) + LEVEL_FIRST)
+        self.enter(mode: Game.Mode.DEMO)
+        self.sfx = 0
+    }
+
+    private func stepDemo() {
+        self.stepPlay(controls: World.demoPlayer.nextControls())
+        if self.mode != Mode.DEMO || self.isWaitOver() {
+            self.enterAttract(mode: Game.Mode.TITLE)
+        }
+    }
+
+    private func stepCard() {
+        if self.isWaitOver() {
+            self.enter(mode: Game.Mode.PLAY)
+            self.sfx = Sfx.LEVEL_START
+        }
+    }
+
+    private func stepClear() {
+        if self.isWaitOver() {
+            self.nextLevel()
+        }
+    }
+
+    private func stepDead() {
+        World.ladybug.animateDeath()
+        if self.isWaitOver() {
+            if World.lives.left == 0 {
+                self.gameOver()
+            } else {
+                self.respawn()
+                self.enter(mode: Game.Mode.PLAY)
+            }
+        }
+    }
+
+    private func stepFanfare() {
+        if self.isWaitOver() {
+            if self.fanfareWord == Letters.Word.SPECIAL {
+                // Split the bonus to stay within the limit per addition.
+                for reward in 0..<10 {
+                    World.score.addUnmultipliedUnits(amount: SPECIAL_BONUS_UNITS)
+                }
+                World.lives.refill()
+            } else {
+                World.lives.gain()
+            }
+            World.letters.reset(word: self.fanfareWord)
+            self.nextLevel()
+        }
+    }
+
+    private func stepOver() {
+        if self.isWaitOver() {
+            self.enterAttract(mode: Game.Mode.TITLE)
+        }
+    }
+
+    private func startLevel() {
+        World.levelConfig.load(level: self.level)
+        World.maze.reset()
+        World.paths.reset()
+        World.placement.deal(skulls: World.levelConfig.skulls)
+        World.score.resetMultiplier()
+        self.respawn()
+        self.enter(mode: Game.Mode.CARD)
+        self.sfx = Sfx.LEVEL_CARD
+    }
+
+    private func respawn() {
+        World.ladybug.reset()
+        World.board.reset()
+        World.insectGroup.vanishAll()
+        World.timeBar.reset(tickFrames: World.levelConfig.timeBarTickFrames)
+        World.colorCycle.reset(fast: false)
+        World.vegetable.remove()
+        World.insectGroup.reset()
+        World.pursuit.reset()
+        World.nest.reset()
+    }
+
+    private func nextLevel() {
+        if self.level < LEVEL_MAX {                 // Replay the final level.
+            self.level += 1
+        }
+        self.fanfareWord = Letters.Word.EXTRA
+        self.startLevel()
+    }
+
+    private func killLadybug(bySkull: Bool) {
+        // An invincible Ladybug has already consumed the skull she touched.
+        if World.cheats.invincible { return }
+        World.ladybug.die()
+        if !World.cheats.infiniteLives {
+            World.lives.lose()
+        }
+        World.insectGroup.vanishAll()
+        World.vegetable.remove()
+        if bySkull {
+            World.pickups.removeSkulls()
+        }
+        self.sfx |= Sfx.DEATH
+        self.enter(mode: Game.Mode.DEAD)
+    }
+
+    private func gameOver() {
+        self.enter(mode: Game.Mode.OVER)
+        if !World.cheats.cheated {
+            World.score.updateHigh()
+        }
+    }
+
+    private func beginFanfare(word: Letters.Word) {
+        self.fanfareWord = word
+        self.enter(mode: Game.Mode.FANFARE)
+        if word == Letters.Word.EXTRA { self.wait = EXTRA_FANFARE_TICKS }
+        World.insectGroup.vanishAll()
+        World.vegetable.remove()
+    }
+
+    private func clearBoard() {
+        self.enter(mode: Game.Mode.CLEAR)
+        self.sfx |= Sfx.LEVEL_CLEAR
+    }
+
+    private func stepPlay(controls: UInt8) {
+        let event: Board.Result = World.board.step(controls: controls)
+        self.sfx |= World.board.cues
+        if event == Board.Result.DIED {
+            self.killLadybug(bySkull: false)
+        } else if event == Board.Result.DIED_ON_SKULL {
+            self.killLadybug(bySkull: true)
+        } else if event == Board.Result.EXTRA {
+            self.beginFanfare(word: Letters.Word.EXTRA)
+        } else if event == Board.Result.SPECIAL {
+            self.beginFanfare(word: Letters.Word.SPECIAL)
+        } else if event == Board.Result.CLEARED {
+            self.clearBoard()
+        }
+    }
+
+    @inline private func isWaitOver() -> Bool {
+        return self.wait == 0
+    }
+}

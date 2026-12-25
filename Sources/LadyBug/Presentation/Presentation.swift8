@@ -1,0 +1,86 @@
+//
+// Presentation.swift8
+// LadyBug
+//
+// Presentation turns game state into graphics and sound.
+//
+// Ownership: screen lifecycle, frame submission and sound cues.
+// Dependencies: Core, screen presenters, FrameSchedule and AudioPresenter.
+//
+
+struct Presentation {
+    // Last accepted mode; 255 forces entry after reset.
+    private static var acceptedMode: UInt8
+
+    static func enter() {
+        TitlePresenter.enter()
+        acceptedMode = UInt8(Game.Mode.TITLE)
+    }
+
+    static func reset() {
+        acceptedMode = 255
+        BoardChangesPresenter.clearChanges()
+    }
+
+    // Stop simulation catch-up while entering Play or Demo.
+    @inline static func isEnteringPlay() -> Bool {
+        return PlayPresenter.isLiveMode() && isEntering()
+    }
+
+    // Capture changes and sound cues for the current tick.
+    static func step(clock: UInt8) {
+        // Meet the Player deadline before scanning board changes and servicing sound.
+        if PlayPresenter.isLiveMode() && !isEntering() { LadybugPresenter.submitPlayerFrame(sample: clock) }
+        if World.game.mode != Game.Mode.TITLE
+            && World.game.mode != Game.Mode.CARD
+            && World.game.mode != Game.Mode.OVER {
+            BoardChangesPresenter.captureChanges()
+        }
+        submitAudio()
+    }
+
+    // Preserve sound cues before the next simulation tick.
+    @inline static func submitAudio() {
+        // Delay entry sounds until the first picture is visible.
+        if AudioPresenter.captureCues(mode: World.game.mode, cues: World.game.sfx) && isEntering() { return }
+        AudioPresenter.submitPendingCue()
+    }
+
+    // Submit the current screen. Return true to reset the simulation clock.
+    static func submit() -> Bool {
+        let entering: Bool = isEntering()
+        guard submitScreen(entering: entering) else { return false }
+        guard entering else { return false }
+        acceptedMode = UInt8(World.game.mode)
+        return finishModeEntry()
+    }
+
+    @inline private static func isEntering() -> Bool {
+        return acceptedMode != UInt8(World.game.mode)
+    }
+
+    @inline private static func submitScreen(entering: Bool) -> Bool {
+        if World.game.mode == Game.Mode.TITLE { return TitlePresenter.submit(entering: entering) }
+        if World.game.mode == Game.Mode.INSTRUCTION { return InstructionPresenter.submit(entering: entering) }
+        if World.game.mode == Game.Mode.CARD { return CardPresenter.submit(entering: entering) }
+        if World.game.mode == Game.Mode.FANFARE { return RewardPresenter.submit(entering: entering) }
+        return PlayPresenter.submit(entering: entering)
+    }
+
+    // Finish entering the new mode and determine whether to reset the clock.
+    @inline private static func finishModeEntry() -> Bool {
+        if PlayPresenter.isLiveMode() || World.game.mode == Game.Mode.CARD {
+            // Wait for the first picture before submitting entry sounds.
+            FrameSchedule.waitForDisplay()
+            AudioPresenter.submitPendingCue()
+            if PlayPresenter.isLiveMode() { PlayPresenter.beginPlay() }
+            return true
+        }
+        if World.game.mode == Game.Mode.TITLE {
+            FrameSchedule.waitForDisplay()
+            return true
+        }
+        // Instructions reset the clock without waiting for display.
+        return World.game.mode == Game.Mode.INSTRUCTION
+    }
+}

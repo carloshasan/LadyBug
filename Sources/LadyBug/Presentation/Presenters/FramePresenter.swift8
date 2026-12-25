@@ -1,0 +1,34 @@
+//
+// FramePresenter.swift8
+// LadyBug
+//
+// Prepare the shared header and status display.
+//
+// Ownership: header and status values.
+// Dependencies: Core and FrameView.
+//
+
+struct FramePresenter {
+    // Capture the level and vegetable value on entry.
+    static func enter() {
+        FrameView.data.level = World.game.level > FrameView.Layout.LEVEL_DISPLAY_MAX ?
+            FrameView.Layout.LEVEL_DISPLAY_MAX : World.game.level
+        FrameView.data.points = Vegetable.pointsOf(kind: World.levelConfig.vegetableKind)
+    }
+
+    // Update lives, score and header.
+    static func prepare() {
+        FrameView.data.lives = World.lives.left
+        for index in 0..<Score.DIGITS {
+            FrameView.data.score[index] = World.score.digits[index]
+        }
+        prepareHeader()
+    }
+
+    // The instruction screen also uses this header.
+    @inline static func prepareHeader() {
+        FrameView.data.special = World.letters.masks[UInt8(Letters.Word.SPECIAL)]
+        FrameView.data.extra = World.letters.masks[UInt8(Letters.Word.EXTRA)]
+        FrameView.data.multiplier = World.score.multiplier
+    }
+}

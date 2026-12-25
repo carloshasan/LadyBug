@@ -1,0 +1,53 @@
+//
+// Letters.swift8
+// LadyBug
+//
+// Letters tracks progress toward SPECIAL and EXTRA.
+//
+// Ownership: lit letters and word completion.
+// Dependencies: Color and fixed letter tables.
+//
+
+struct Letters {
+    enum Word: UInt8 {
+        case SPECIAL = 0
+        case EXTRA = 1
+        case NONE = 2
+    }
+
+    private static let WORDS_SIZE: UInt8 = 2
+    // Red lights SPECIAL and yellow lights EXTRA.
+    private static let COLOR: [Color] = [Color.RED, Color.YELLOW]
+    // Zero means the letter is absent from this word.
+    private static let LETTER_BIT: [[UInt8]] = [
+        [ 1,  2,  4,  8, 16, 32, 64,  0,  0,  0],
+        [ 0,  0,  1,  0,  0, 16,  0,  2,  4,  8]
+    ]
+    private static let FULL: [UInt8] = [127, 31]
+
+    var masks: [UInt8 x WORDS_SIZE]
+
+    func reset(word: Letters.Word) {
+        self.masks[UInt8(word)] = 0
+    }
+
+    // Cheats can complete either SPECIAL or EXTRA.
+    @inline func complete(word: Letters.Word) {
+        self.masks[UInt8(word)] = FULL[UInt8(word)]
+    }
+
+    func light(letter: UInt8, color: Color) -> Letters.Word {
+        @unroll for word in 0..<WORDS_SIZE {
+            if color == COLOR[word] {
+                let lit: UInt8 = LETTER_BIT[word][letter]
+                if lit != 0 {
+                    self.masks[word] |= lit
+                    if self.masks[word] == FULL[word] {
+                        return Word(word)
+                    }
+                }
+            }
+        }
+        return Word.NONE
+    }
+}

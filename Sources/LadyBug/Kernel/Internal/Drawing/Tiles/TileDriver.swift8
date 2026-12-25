@@ -1,0 +1,32 @@
+//
+// TileDriver.swift8
+// LadyBug
+//
+// TileDriver updates cells and their glyphs.
+//
+// Ownership: tile map, glyph workspace and deferred release.
+// Dependencies: scene tile layout, frame limits and foreground scratch.
+//
+
+struct TileDriver {
+    // Reuse eight ink and mask pairs for one glyph at a time.
+    static let GLYPH_BYTES: UInt8 = 8
+    static var glyphScratch: [UInt8 x 2 * GLYPH_BYTES]
+
+    // Assembly composition scratch.
+    private static var slot: UInt8
+    private static var own: UInt8
+    private static var mode: UInt8
+    private static var pf3: UInt8
+    private static var index: UInt8
+
+    // One upper tile and five shared tiles centered below it.
+    @extern static func drawStrip(column: UInt8, row: UInt8, above: UInt8, left: UInt8, innerLeft: UInt8,
+        center: UInt8, innerRight: UInt8, right: UInt8) -> Bool
+
+    // Validate and submit a tile cell with an optional decal.
+    @extern static func draw(band: UInt8, column: UInt8, row: UInt8, code: UInt8, decalHalf: UInt8)
+
+    // Compose the prepared glyph over the existing band-zero cell.
+    @extern static func compose(column: UInt8, row: UInt8, pf3: Bool)
+}

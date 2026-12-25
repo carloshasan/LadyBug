@@ -1,0 +1,185 @@
+//
+// Placement.swift8
+// LadyBug
+//
+// Placement deals the pickups for a new board.
+//
+// Ownership: deal order, placement tables and temporary deck.
+// Dependencies: Maze, Pickup and World.
+//
+
+// Deal fixed flowers first, then each family's letter, heart and skulls.
+struct Placement {
+    private enum Slot: UInt8 {
+        // Reserved cells in the nest column.
+        case NONE = 0
+        case FLOWER = 1
+        // Top row and cells above the nest.
+        case TOP = 2
+        case LEFT = 3
+        case RIGHT = 4
+    }
+
+    // The deck holds one family at a time.
+    private static let DECK_SIZE: UInt8 = 15
+    private static let FAMILIES_SIZE: UInt8 = 3
+    private static let EXTRA_ONLY_SIZE: UInt8 = 4
+    private static let SPECIAL_ONLY_SIZE: UInt8 = 8
+    private static let SHARED_SIZE: UInt8 = 2
+    private static let LETTER_ORDERS_SIZE: UInt8 = 6
+    // Store cells in scan order within each family. Separate coordinates avoid division.
+    private static let DECK_X: [UInt8] = [
+         0,  3,  4,  5,  6,  7,  0,  5,  5,  5,  0,  1,  2,  0,  1,  4,
+         0,  0,  0,  1,  2,  0,  0,  3,  4,  8,  9, 10,  6,  9, 10, 10,
+        10,  8,  9, 10, 10,  6,  7, 10
+    ]
+    private static let DECK_Y: [UInt8] = [
+         0,  0,  0,  0,  0,  0,  1,  1,  2,  3,  4,  4,  4,  5,  5,  5,
+         6,  7,  8,  8,  8,  9, 10, 10, 10,  4,  4,  4,  5,  5,  5,  6,
+         7,  8,  8,  8,  9, 10, 10, 10
+    ]
+    // Each pair of adjacent offsets bounds one family in both decks.
+    private static let DECK_START: [UInt8] = [0, 10, 25, 40]
+    private static let SLOTS: [[Slot]] = [
+        [
+            Placement.Slot.TOP, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.TOP, Placement.Slot.TOP,
+            Placement.Slot.TOP,
+            Placement.Slot.TOP, Placement.Slot.TOP, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER
+        ],
+        [
+            Placement.Slot.TOP, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER,
+            Placement.Slot.TOP,
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER
+        ],
+        [
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER,
+            Placement.Slot.TOP,
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER
+        ],
+        [
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER,
+            Placement.Slot.TOP,
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER
+        ],
+        [
+            Placement.Slot.LEFT, Placement.Slot.LEFT, Placement.Slot.LEFT, Placement.Slot.FLOWER, Placement.Slot.FLOWER,
+            Placement.Slot.FLOWER,
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.RIGHT, Placement.Slot.RIGHT, Placement.Slot.RIGHT
+        ],
+        [
+            Placement.Slot.LEFT, Placement.Slot.LEFT, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.LEFT,
+            Placement.Slot.NONE,
+            Placement.Slot.RIGHT, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.RIGHT, Placement.Slot.RIGHT
+        ],
+        [
+            Placement.Slot.LEFT, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER,
+            Placement.Slot.FLOWER,
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.RIGHT
+        ],
+        [
+            Placement.Slot.LEFT, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER,
+            Placement.Slot.FLOWER,
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.RIGHT
+        ],
+        [
+            Placement.Slot.LEFT, Placement.Slot.LEFT, Placement.Slot.LEFT, Placement.Slot.FLOWER, Placement.Slot.FLOWER,
+            Placement.Slot.NONE,
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.RIGHT, Placement.Slot.RIGHT, Placement.Slot.RIGHT
+        ],
+        [
+            Placement.Slot.LEFT, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER,
+            Placement.Slot.NONE,
+            Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.RIGHT
+        ],
+        [
+            Placement.Slot.LEFT, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.LEFT, Placement.Slot.LEFT,
+            Placement.Slot.NONE,
+            Placement.Slot.RIGHT, Placement.Slot.RIGHT, Placement.Slot.FLOWER, Placement.Slot.FLOWER, Placement.Slot.RIGHT
+        ]
+    ]
+    // Repeated entries preserve arcade odds. Power-of-two sizes avoid retries.
+    // EXTRA only. X and R each have half the weight of T.
+    private static let EXTRA_ONLY: [Pickup] = [
+        Pickup.LETTER_X, Pickup.LETTER_T, Pickup.LETTER_T, Pickup.LETTER_R
+    ]
+    // SPECIAL only. P, C and I each have twice the weight of S or L.
+    private static let SPECIAL_ONLY: [Pickup] = [
+        Pickup.LETTER_S, Pickup.LETTER_P, Pickup.LETTER_P, Pickup.LETTER_C,
+        Pickup.LETTER_C, Pickup.LETTER_I, Pickup.LETTER_I, Pickup.LETTER_L
+    ]
+    // The shared letter is equally likely to be E or A.
+    private static let SHARED: [Pickup] = [Pickup.LETTER_E, Pickup.LETTER_A]
+    // Each row assigns the three dealt letters to the top, left and right families.
+    private static let LETTER_ORDERS: [[UInt8]] = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0]
+    ]
+
+    private var cellX: [UInt8 x DECK_SIZE]
+    private var cellY: [UInt8 x DECK_SIZE]
+    private var count: UInt8
+
+    func deal(skulls: UInt8) {
+        World.pickups.clear()
+        self.placeFixedFlowers()
+        self.dealFamilies(skulls: skulls)
+    }
+
+    private func placeFixedFlowers() {
+        for cy in 0..<Maze.ROWS {
+            for cx in 0..<Maze.COLUMNS {
+                if SLOTS[cy][cx] == Slot.FLOWER {
+                    World.pickups.put(cx: cx, cy: cy, pickup: Pickup.FLOWER)
+                }
+            }
+        }
+    }
+
+    private func dealFamilies(skulls: UInt8) {
+        let extra: Pickup = EXTRA_ONLY[World.random.roll(n: EXTRA_ONLY_SIZE)]
+        let special: Pickup = SPECIAL_ONLY[World.random.roll(n: SPECIAL_ONLY_SIZE)]
+        World.pickups.dealLetters(extra: extra, special: special, shared: SHARED[World.random.roll(n: SHARED_SIZE)])
+        let order: UInt8 = World.random.roll(n: LETTER_ORDERS_SIZE)
+        for place in 0..<FAMILIES_SIZE {
+            self.loadDeck(place: place)
+            self.place(pickup: World.pickups.dealt[LETTER_ORDERS[order][place]])
+            self.place(pickup: Pickup.HEART)
+            if skulls > place {
+                self.place(pickup: Pickup.SKULL)
+            }
+            if skulls > FAMILIES_SIZE + place {
+                self.place(pickup: Pickup.SKULL)
+            }
+            self.placeRemainingFlowers()
+        }
+    }
+
+    private func place(pickup: Pickup) {
+        let k: UInt8 = World.random.roll(n: self.count)
+        let cx: UInt8 = self.cellX[k]
+        let cy: UInt8 = self.cellY[k]
+        self.count -= 1
+        self.cellX[k] = self.cellX[self.count]
+        self.cellY[k] = self.cellY[self.count]
+        World.pickups.put(cx: cx, cy: cy, pickup: pickup)
+    }
+
+    private func placeRemainingFlowers() {
+        for k in 0..<self.count {
+            World.pickups.put(cx: self.cellX[k], cy: self.cellY[k], pickup: Pickup.FLOWER)
+        }
+    }
+
+    private func loadDeck(place: UInt8) {
+        self.count = 0
+        for i in DECK_START[place]..<DECK_START[place + 1] {
+            self.cellX[self.count] = DECK_X[i]
+            self.cellY[self.count] = DECK_Y[i]
+            self.count += 1
+        }
+    }
+}

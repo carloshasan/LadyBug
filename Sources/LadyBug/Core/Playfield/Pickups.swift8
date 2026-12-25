@@ -1,0 +1,81 @@
+//
+// Pickups.swift8
+// LadyBug
+//
+// Pickups tracks the contents of each maze cell.
+//
+// Ownership: pickup grid, remaining count and dealt letters.
+// Dependencies: Pickup, Maze and World board changes.
+//
+
+struct Pickups {
+    // Maximum skull count across all levels.
+    private static let SKULLS_MAX: UInt8 = 6
+    private static let DEALT_SIZE: UInt8 = 3
+    // Use the same row order as Maze.
+    var grid: [Pickup x Maze.CELLS]
+    // Flowers, hearts and letters still on the board. The nest owns its vegetable.
+    var remaining: UInt8
+    var dealt: [Pickup x DEALT_SIZE]
+    private var skullX: [UInt8 x SKULLS_MAX]  // Skull locations since the last clear.
+    private var skullY: [UInt8 x SKULLS_MAX]
+    private var skulls: UInt8
+
+    func clear() {
+        for i in 0..<Maze.CELLS {
+            self.grid[i] = Pickup.NONE
+        }
+        self.remaining = 0
+        self.skulls = 0
+        World.boardChanges.allCells()
+    }
+
+    // Use an empty cell. Adding a skull also requires space in the skull list.
+    // Call take() before replacing a pickup to keep counts accurate.
+    func put(cx: UInt8, cy: UInt8, pickup: Pickup) {
+        self.grid[Maze.cellIndex(cx: cx, cy: cy)] = pickup
+        if pickup != Pickup.SKULL {
+            self.remaining += 1
+        } else {
+            self.skullX[self.skulls] = cx
+            self.skullY[self.skulls] = cy
+            self.skulls += 1
+        }
+    }
+
+    func dealLetters(extra: Pickup, special: Pickup, shared: Pickup) {
+        self.dealt[0] = extra
+        self.dealt[1] = special
+        self.dealt[2] = shared
+    }
+
+    func take(cx: UInt8, cy: UInt8) -> Pickup {
+        let i: UInt8 = Maze.cellIndex(cx: cx, cy: cy)
+        let pickup: Pickup = self.grid[i]
+        if pickup != Pickup.NONE {
+            self.grid[i] = Pickup.NONE
+            if pickup != Pickup.SKULL {
+                self.remaining -= 1
+            }
+            World.boardChanges.cell(cx: cx, cy: cy)
+        }
+        return pickup
+    }
+
+    func removeSkulls() {
+        for k in 0..<self.skulls {
+            let cx: UInt8 = self.skullX[k]
+            let cy: UInt8 = self.skullY[k]
+            let i: UInt8 = Maze.cellIndex(cx: cx, cy: cy)
+            if self.grid[i] == Pickup.SKULL {
+                self.grid[i] = Pickup.NONE
+                World.boardChanges.cell(cx: cx, cy: cy)
+            }
+        }
+        self.skulls = 0
+    }
+
+    @inline func at(cx: UInt8, cy: UInt8) -> Pickup {
+        return self.grid[Maze.cellIndex(cx: cx, cy: cy)]
+    }
+}

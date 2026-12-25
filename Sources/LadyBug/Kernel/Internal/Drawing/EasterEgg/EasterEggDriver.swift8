@@ -1,0 +1,18 @@
+//
+// EasterEggDriver.swift8
+// LadyBug
+//
+// EasterEggDriver prepares and draws the title Easter egg.
+//
+// Ownership: pose drawing using the idle sprite cache and shared workspace.
+// Dependencies: scene decoder, TileDriver and PlayerGraphicsDriver.
+//
+
+struct EasterEggDriver {
+    // Decode three poses during dark Title entry. Return the interval in refreshes.
+    @extern static func prepare() -> UInt8
+
+    // In an open Title frame, restore the previous cells and replace queued players with a 32 × 32 pixel pose.
+    // Use poses 0–2. The column argument is an even pixel position from 0 to 126.
+    @extern static func draw(column: UInt8, pose: UInt8)
+}

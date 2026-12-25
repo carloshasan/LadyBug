@@ -1,0 +1,29 @@
+//
+// TimeBarRenderer.swift8
+// LadyBug
+//
+// TimeBarRenderer advances the two-lap time bar.
+//
+// Ownership: accepted progress and the next patch to draw.
+// Dependencies: tick count, TimeBar and GraphicsDriver.
+//
+
+struct TimeBarRenderer {
+    private static var acceptedProgress: UInt8
+
+    static func reset() { acceptedProgress = 0 }
+
+    // Catch up one patch per frame, even when several ticks are due.
+    static func render(progress: UInt8) {
+        if progress == acceptedProgress { return }
+        GraphicsDriver.drawPatch(patch: acceptedProgress)
+    }
+
+    // Count the patch when the frame is accepted. It may become visible later.
+    static func acknowledge(progress: UInt8) {
+        if progress != acceptedProgress {
+            acceptedProgress += 1
+            if acceptedProgress == 2 * TimeBar.FULL_TICKS { acceptedProgress = 0 }
+        }
+    }
+}

@@ -1,0 +1,53 @@
+//
+// Random.swift8
+// LadyBug
+//
+// Random generates a repeatable sequence from a seed.
+//
+// Ownership: generator state and per-frame draw count.
+// Dependencies: 16-bit Galois LFSR and rejection masks.
+//
+
+struct Random {
+    // A zero seed would lock the generator.
+    static let SEED_DEFAULT: UInt16 = 0xACE1
+    // Feedback taps for x^16 + x^14 + x^13 + x^11 + 1.
+    private static let TAPS: UInt16 = 0xB400
+    // Smallest mask covering 0 through n - 1. Even roll(1) consumes one draw.
+    private static let ROLL_MASK: [UInt8] = [
+         0,  0,  1,  3,  3,  7,  7,  7,  7, 15, 15, 15, 15, 15, 15, 15,
+        15, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31,
+        31
+    ]
+    private var state: UInt16
+    private var draws: UInt8
+
+    func seed(value: UInt16) {
+        self.state = value == 0 ? SEED_DEFAULT : value
+        self.draws = 0
+    }
+
+    func newFrame() {
+        self.draws = 0
+    }
+
+    private func next() -> UInt8 {
+        let lsb: UInt8 = UInt8(self.state) & 1
+        self.state = self.state >> 1
+        if lsb != 0 {
+            self.state ^= TAPS
+        }
+        self.draws += 1
+        return UInt8(self.state)
+    }
+
+    func roll(n: UInt8) -> UInt8 {
+        let mask: UInt8 = ROLL_MASK[n]
+        while true {
+            let draw: UInt8 = self.next() & mask
+            if draw < n {
+                return draw
+            }
+        }
+    }
+}

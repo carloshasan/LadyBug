@@ -1,0 +1,40 @@
+//
+// GameOverView.swift8
+// LadyBug
+//
+// GameOverView blinks the banner over the frozen final board.
+//
+// Ownership: banner layout, accepted phase and composition order.
+// Dependencies: status and board renderers.
+//
+
+struct GameOverView {
+    private static let BLINK_BIT: UInt8 = 16
+
+    private static var acceptedPhase: UInt8
+
+    struct Layout {
+        static let BANNER_COLUMNS: UInt8 = 14
+        static let BANNER_FIRST_COLUMN: UInt8 = 13
+        static let BANNER_ROW: UInt8 = 5
+        static let BANNER_FIRST_DECAL: UInt8 = 80
+        static let RESTORE_FIRST_CELL: UInt8 = 3
+        static let RESTORE_END_CELL: UInt8 = 8
+    }
+
+    @inline static func blinkPhase(clock: UInt8) -> UInt8 {
+        return clock & BLINK_BIT
+    }
+
+    static func prepare(entered: Bool, phase: UInt8) {
+        StatusRenderer.render()
+        if !entered && acceptedPhase == phase { return }
+        if phase == 0 { BoardRenderer.restoreGameOver() }
+        else { BoardRenderer.renderGameOver() }
+    }
+
+    // Record the blink phase only after frame acceptance.
+    @inline static func acknowledge(phase: UInt8) {
+        acceptedPhase = phase
+    }
+}

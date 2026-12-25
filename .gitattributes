@@ -1,0 +1,6 @@
+*.swift8 linguist-language=Swift
+*.inc linguist-language=Assembly
+
+Library/**/*.py linguist-detectable=false
+Tests/**/*.py linguist-detectable=false
+build.py linguist-detectable=false

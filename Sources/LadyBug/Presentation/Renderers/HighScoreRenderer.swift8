@@ -1,0 +1,37 @@
+//
+// HighScoreRenderer.swift8
+// LadyBug
+//
+// HighScoreRenderer draws the high score on the instruction screen.
+//
+// Ownership: score formatting and placement on entry.
+// Dependencies: FrameView, Score, InstructionView, InstructionAssets and GraphicsDriver.
+//
+
+struct HighScoreRenderer {
+    private struct Format {
+        static let TEXT_CHARACTERS: UInt8 = InstructionAssets.HIGH_SIZE + Score.DIGITS + 1
+    }
+
+    // The background is already clear, so spaces need no drawing.
+    static func render() {
+        var leading: Bool = true
+        for index in 0..<Format.TEXT_CHARACTERS {
+            var character: UInt8
+            if index < InstructionAssets.HIGH_SIZE {
+                character = InstructionAssets.HIGH[index]
+            } else if index == Format.TEXT_CHARACTERS - 1 {
+                character = '0'
+            } else {
+                let digit: UInt8 = FrameView.data.highScore[Format.TEXT_CHARACTERS - 2 - index]
+                if digit != 0 { leading = false }
+                character = leading ? ' ' : '0' + digit
+            }
+            if character != ' ' {
+                GraphicsDriver.drawBitmapChar(character: character, x: InstructionView.Layout.HIGH_SCORE_X +
+                    BitmapFontAssets.TEXT_PITCH * index,
+                    line: InstructionView.Layout.HIGH_SCORE_LINE, ink: InstructionView.Layout.HIGH_SCORE_INK)
+            }
+        }
+    }
+}

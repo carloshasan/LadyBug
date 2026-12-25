@@ -1,0 +1,160 @@
+//
+// Insect.swift8
+// LadyBug
+//
+// Insect handles movement in the maze and waiting in the nest.
+//
+// Ownership: body, species, freeze duration and lifecycle.
+// Dependencies: Body, Dir, Maze and World.
+//
+
+struct Insect {
+    enum Species: UInt8 {
+        case BEETLE = 0
+        case ANT = 1
+        case PRAYING_MANTIS = 2
+        case DUNG_BEETLE = 3
+        case RHINO_BEETLE = 4
+        case BEE = 5
+        case COCOON = 6
+        case CATERPILLAR = 7
+    }
+
+    enum State: UInt8 {
+        case FREE = 0
+        // Animate in the nest until the time bar fills.
+        case WAITING = 1
+        case ACTIVE = 2
+    }
+
+    static let COUNT: UInt8 = 4
+    static let SPECIES_COUNT: UInt8 = 8
+    private static let FALLBACK: [Dir] = [Dir.LEFT, Dir.UP, Dir.RIGHT, Dir.DOWN]
+    private static let FALLBACK_SIZE: UInt8 = 4
+
+    var body: Body
+    var state: Insect.State
+    var species: Insect.Species
+    var frozen: UInt16
+
+    @inline func isFree() -> Bool {
+        return self.state == State.FREE
+    }
+
+    @inline func isWaiting() -> Bool {
+        return self.state == State.WAITING
+    }
+
+    @inline func isActive() -> Bool {
+        return self.state == State.ACTIVE
+    }
+
+    func wait(cx: UInt8, cy: UInt8, species: Insect.Species) {
+        self.species = species
+        self.body.place(cx: cx, cy: cy)
+        self.body.face(d: Dir.UP)
+        self.state = State.WAITING
+    }
+
+    func release() {
+        self.state = State.ACTIVE
+        self.frozen = 0
+    }
+
+    func pose(x: UInt8, y: UInt8, d: Dir, species: Insect.Species) {
+        self.species = species
+        self.body.placeAt(x: x, y: y)
+        self.body.face(d: d)
+        self.state = State.ACTIVE
+        self.frozen = 0
+    }
+
+    func vanish() {
+        self.state = State.FREE
+    }
+
+    func freeze(frames: UInt16) {
+        self.frozen = frames
+    }
+
+    // Keep animating waiting insects and counting down freezes between steps.
+    @inline func startFrame() -> Bool {
+        if self.state != State.ACTIVE {
+            if self.state == State.WAITING {
+                self.body.animate()
+            }
+            return false
+        }
+        if self.frozen != 0 {
+            self.frozen -= 1
+            return false
+        }
+        return true
+    }
+
+    // At a cell center, try the preferred direction, then the current one, then the arcade fallback order.
+    @inline func turnAndStep(preferred: Dir, cell: UInt8) {
+        let d: Dir = self.decide(preferred: preferred, cell: cell)
+        if d == Dir.NONE { return }
+        self.body.dir = d
+        self.body.step(d: d)
+    }
+
+    // Between cell centers, reverse if a gate has closed ahead, then move one pixel.
+    @inline func stepAhead() {
+        if self.isClosedAhead() {
+            self.body.dir = Dir.opposite(d: self.body.dir)
+        }
+        self.body.step(d: self.body.dir)
+    }
+
+    // Check for a closed gate only while moving away from the cell center.
+    // For right and down, subtracting one excludes zero and the far half.
+    // For left and up, only the far half matters.
+    @inline private func isClosedAhead() -> Bool {
+        let d: Dir = self.body.dir
+        var off: UInt8
+        if !Dir.isVertical(d: d) {
+            if d == Dir.NONE {
+                return false
+            }
+            off = Maze.OFF_X[self.body.x]
+            if d == Dir.RIGHT {
+                if off - 1 >= Maze.CELL_W / 2 - 1 {
+                    return false
+                }
+            } else if off < Maze.CELL_W / 2 {
+                return false
+            }
+        } else {
+            off = Maze.offY(y: self.body.y)
+            if d == Dir.DOWN {
+                if off - 1 >= Maze.CELL_H / 2 - 1 {
+                    return false
+                }
+            } else if off < Maze.CELL_H / 2 {
+                return false
+            }
+        }
+        return (World.maze.openWays(cell: self.body.cell()) & Maze.DIR_BIT[UInt8(d)]) == 0
+    }
+
+    // NONE has no direction bit. A rejected direction stays closed throughout this choice.
+    @inline private func decide(preferred: Dir, cell: UInt8) -> Dir {
+        let current: Dir = self.body.dir
+        let ways: UInt8 = World.maze.openWays(cell: cell)
+
+        if ways & Maze.DIR_BIT[UInt8(preferred)] != 0 {
+            return preferred
+        }
+        if ways & Maze.DIR_BIT[UInt8(current)] != 0 {
+            return current
+        }
+        @unroll for k in 0..<FALLBACK_SIZE {
+            if ways & Maze.DIR_BIT[UInt8(FALLBACK[k])] != 0 {
+                return FALLBACK[k]
+            }
+        }
+        return Dir.NONE
+    }
+}

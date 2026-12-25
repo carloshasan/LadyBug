@@ -1,0 +1,39 @@
+//
+// TitleScreen.swift8
+// LadyBug
+//
+// TitleScreen animates the insects on the title screen.
+//
+// Ownership: initial positions and animation timing.
+// Dependencies: World actors, maze, pickups, Dir and Insect.
+//
+
+struct TitleScreen {
+    // Insects animate in place on the first three ticks of each four-tick cycle.
+    private static let CYCLE_FRAMES: UInt8 = 4
+    private static let ACTIVE_FRAMES: UInt8 = 3
+
+    // Positions in maze units. The first insect aligns with a character column at x = 40.
+    private static let X: [UInt8] = [40, 112, 8, 68]
+    private static let Y: [UInt8] = [0, 8, 24, 24]
+    private static let DIR: [Dir] = [Dir.UP, Dir.LEFT, Dir.RIGHT, Dir.UP]
+    // Species match the Godot remake title screen (levels 5, 1, 2 and 3).
+    private static let SPECIES: [Insect.Species] = [Insect.Species.RHINO_BEETLE, Insect.Species.BEETLE,
+        Insect.Species.ANT, Insect.Species.PRAYING_MANTIS]
+
+    func start() {
+        World.maze.reset()
+        World.pickups.clear()
+        World.ladybug.reset()
+        for k in 0..<Insect.COUNT {
+            World.insects[k].pose(x: X[k], y: Y[k], d: DIR[k], species: SPECIES[k])
+        }
+    }
+
+    func step(clock: UInt16) {
+        guard (UInt8(clock) & (CYCLE_FRAMES - 1)) < ACTIVE_FRAMES else { return }
+        @unroll for k in 0..<Insect.COUNT {
+            World.insects[k].body.animate()
+        }
+    }
+}

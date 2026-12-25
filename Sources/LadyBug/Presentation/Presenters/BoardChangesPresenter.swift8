@@ -1,0 +1,74 @@
+//
+// BoardChangesPresenter.swift8
+// LadyBug
+//
+// Keep board changes until the driver accepts their frame.
+//
+// Ownership: pending cell and turnstile changes.
+// Dependencies: Core board changes and PlayView.
+//
+
+struct BoardChangesPresenter {
+    private static var rows: [UInt16 x Maze.ROWS]
+    private static var turnstiles: [UInt8 x BoardChanges.TURNSTILE_BYTES]
+
+    static func captureChanges() {
+        for row in 0..<Maze.ROWS { rows[row] |= World.boardChanges.rows[row] }
+        for index in 0..<BoardChanges.TURNSTILE_BYTES { turnstiles[index] |= World.boardChanges.turnstiles[index] }
+    }
+
+    static func clearChanges() {
+        for row in 0..<Maze.ROWS { rows[row] = 0 }
+        for index in 0..<BoardChanges.TURNSTILE_BYTES { turnstiles[index] = 0 }
+    }
+
+    // Return the changed cells for one row of the instruction screen.
+    @inline static func changes(row: UInt8) -> UInt16 {
+        return rows[row]
+    }
+
+    // Mark a valid board cell for redrawing.
+    @inline static func markCell(column: UInt8, row: UInt8) {
+        rows[row] |= BoardChanges.CELL_BIT[column]
+    }
+
+    // Select one pending change, giving turnstiles priority.
+    static func prepareChange() {
+        PlayView.data.changedTurnstile = 255
+        PlayView.data.changedColumn = 255
+        for byte in 0..<BoardChanges.TURNSTILE_BYTES {
+            let gateBits: UInt8 = turnstiles[byte]
+            if gateBits != 0 {
+                // Core sets only the twenty gate bits, including in the final byte.
+                for bit in 0..<8 {
+                    if (gateBits & BoardChanges.BYTE_BIT[bit]) != 0 {
+                        PlayView.data.changedTurnstile = (byte << 3) + bit
+                        return
+                    }
+                }
+            }
+        }
+        for row in 0..<Maze.ROWS {
+            let bits: UInt16 = rows[row]
+            if bits != 0 {
+                for column in 0..<Maze.COLUMNS {
+                    if (bits & BoardChanges.CELL_BIT[column]) != 0 {
+                        PlayView.data.changedColumn = column
+                        PlayView.data.changedRow = row
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    // Clear the selected change after frame acceptance.
+    static func acknowledgeChange() {
+        let index: UInt8 = PlayView.data.changedTurnstile
+        if index != 255 {
+            turnstiles[index >> 3] &= (BoardChanges.BYTE_BIT[index & 7] ^ 255)
+        } else if PlayView.data.changedColumn != 255 {
+            rows[PlayView.data.changedRow] &= (BoardChanges.CELL_BIT[PlayView.data.changedColumn] ^ 65535)
+        }
+    }
+}

@@ -1,0 +1,14 @@
+//
+// ColorDriver.swift8
+// LadyBug
+//
+// ColorDriver stages color changes for the next raster bank.
+//
+// Ownership: color selection and staged writes.
+// Dependencies: ColorMap, scene rows and frame state.
+//
+
+struct ColorDriver {
+    // In an open frame, update an existing raster color write.
+    @extern static func set(part: UInt8, register: UInt8, color: GraphicsDriver.Color)
+}

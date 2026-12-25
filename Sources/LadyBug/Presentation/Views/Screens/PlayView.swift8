@@ -1,0 +1,89 @@
+//
+// PlayView.swift8
+// LadyBug
+//
+// PlayView composes the live maze, actors and frame.
+//
+// Ownership: screen entry, retained vegetable body and drawing order.
+// Dependencies: shared frame, board and actor components, image selection assets and GraphicsDriver.
+//
+
+struct PlayView {
+    struct Data {
+        var orientations: [Turnstile.Orientation x Turnstile.COUNT]
+        var changedTurnstile: UInt8
+        var changedColumn: UInt8
+        var changedRow: UInt8
+        var timebarProgress: UInt8
+        var nestDecalID: UInt8
+    }
+
+    @direct static var data: Data
+    private struct Layout {
+        static let NEST_IMAGE_X: UInt8 = 76
+    }
+
+    static func enter(kind: Vegetable.Kind) {
+        GraphicsDriver.loadScene(scene: GraphicsDriver.Scene.BOARD)
+        InsectsView.prepareImages()
+        GraphicsDriver.beginFrame()
+        // Some vegetables have no separate player image.
+        let image: UInt8 = ImageSelectionAssets.VEGETABLE[UInt8(kind)]
+        if image != 255 {
+            GraphicsDriver.retainBoardImage(image: image, x: Layout.NEST_IMAGE_X)
+        }
+        FrameView.reset()
+        BoardRenderer.renderPlayBoard()
+        StatusRenderer.render()
+        TimeBarRenderer.reset()
+        FrameView.prepareHeader()
+        prepareActorsAndTimeBar()
+    }
+
+    static func prepareFanfareFrame(phase: UInt8, word: Letters.Word) {
+        FrameView.prepareFanfareHeader(phase: phase, word: word)
+        prepareBoardChanges()
+        prepareActorsAndTimeBar()
+    }
+
+    static func prepareCompleteFrame() {
+        FrameView.prepareHeader()
+        prepareBoardChanges()
+        prepareActorsAndTimeBar()
+    }
+
+    // Update the board and insects. The ladybug updates independently.
+    static func preparePlayfield() {
+        FrameView.prepareHeader()
+        prepareBoardChanges()
+        prepareInsectsAndTimeBar()
+    }
+
+    private static func prepareActorsAndTimeBar() {
+        prepareLadybug()
+        prepareInsectsAndTimeBar()
+    }
+
+    @inline private static func prepareBoardChanges() {
+        if data.changedTurnstile != 255 || data.changedColumn != 255 {
+            BoardRenderer.renderPlayChange()
+        } else if !GraphicsDriver.hasPendingPlayerFrame() {
+            StatusRenderer.render()
+        }
+    }
+
+    // Prepare the ladybug's pose and color together.
+    @inline static func prepareLadybug() {
+        GraphicsDriver.setColor(
+            part: MazeLayout.PLAYFIELD_PART,
+            register: GraphicsDriver.ColorRegister.PF3,
+            color: PickupAssets.DISC_COLORS[UInt8(LadybugView.data.color)]
+        )
+        LadybugView.prepare()
+    }
+
+    @inline private static func prepareInsectsAndTimeBar() {
+        InsectsView.prepare()
+        TimeBarRenderer.render(progress: data.timebarProgress)
+    }
+}

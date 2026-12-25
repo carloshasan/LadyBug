@@ -1,0 +1,49 @@
+//
+// EasterEggPresenter.swift8
+// LadyBug
+//
+// Select the title Easter egg independently of Core.
+//
+// Ownership: selection, animation timing and music requests.
+// Dependencies: RandomDriver, AudioPresenter and EasterEggView.
+//
+
+struct EasterEggPresenter {
+    // Minimum refreshes between Easter egg frames. Zero selects the ordinary title.
+    static var minimumRefreshes: UInt8
+
+    // Each deck selects the Easter egg once in five attempts. A sixth bit marks the end.
+    private static let DECK_PATTERNS: [UInt8] = [
+        0x21, 0x22, 0x24, 0x28,
+        0x30, 0x24, 0x21, 0x28,
+        0x22, 0x30, 0x21, 0x24,
+        0x28, 0x22, 0x30, 0x24
+    ]
+    private static var deck: UInt8
+    private static var musicPending: Bool
+
+    // Startup skips selection. Each later entry attempt, including a retry, consumes one slot.
+    static func enter() {
+        minimumRefreshes = 0
+        musicPending = random()
+        if musicPending {
+            minimumRefreshes = EasterEggView.enter()
+        }
+    }
+
+    static func submitMusicIfPending() {
+        if musicPending && AudioPresenter.submitEasterEggMusic() { musicPending = false }
+    }
+
+    @inline static func prepare() {
+        if minimumRefreshes != 0 { EasterEggView.prepare(refreshes: minimumRefreshes) }
+    }
+
+    // Use one bit per attempt. Refill when the sentinel reaches the lowest bit.
+    @inline private static func random() -> Bool {
+        if (deck & 0xfe) == 0 { deck = DECK_PATTERNS[RandomDriver.sample() & 15] }
+        let selected: Bool = (deck & 1) != 0
+        deck >>= 1
+        return selected
+    }
+}

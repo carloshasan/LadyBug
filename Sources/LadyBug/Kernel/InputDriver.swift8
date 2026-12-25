@@ -1,0 +1,63 @@
+//
+// InputDriver.swift8
+// LadyBug
+//
+// InputDriver latches joystick, console START and keyboard input during VBI.
+//
+// Ownership: keyboard scan-code names, latched input state, press edges and input register access.
+// Dependencies: Atari input registers and the Kernel VBI caller.
+//
+
+struct InputDriver {
+    enum KeyCode: UInt8 {
+        case I = 0x0d
+        case L = 0x00
+        case X = 0x16
+        case P = 0x0a
+        case N = 0x23
+        case NONE = 0xff
+    }
+
+    // Latched controls and pending keyboard input.
+    @volatile static var stick: UInt8
+    // Start action: joystick fire or console START.
+    @volatile static var start: Bool
+    // Latest key code remains pending until application consumption.
+    @volatile private static var key: KeyCode
+    // Keyboard press-edge tracking.
+    private static var keyHeld: Bool
+
+    // Atari hardware registers: PIA, GTIA and POKEY.
+    @volatile @address(0xd300) private static var joystickPort: UInt8
+    @volatile @address(0xd010) private static var joystickTrigger: UInt8
+    @volatile @address(0xd01f) private static var consolePort: UInt8
+    @volatile @address(0xd20f) private static var keyboardStatus: UInt8
+    @volatile @address(0xd209) private static var keyboardCode: UInt8
+    @volatile @address(0xd20f) private static var keyboardControl: UInt8
+
+    // Reset input latches and press tracking, and enable keyboard scanning.
+    static func initialize() {
+        stick = 0
+        start = false
+        key = KeyCode.NONE
+        keyHeld = false
+        keyboardControl = 3
+    }
+
+    // Consume the latest key press, or return NONE if no press is pending.
+    @inline static func readKey() -> KeyCode {
+        // A press arriving between the read and clear can be lost.
+        let pending: KeyCode = key
+        key = KeyCode.NONE
+        return pending
+    }
+
+    // Sample controls during VBI. Held keys do not repeat.
+    static func latch() {
+        stick = (joystickPort ^ 255) & 15
+        start = joystickTrigger == 0 || (consolePort & 1) == 0
+        let held: Bool = (keyboardStatus & 4) == 0
+        if held && !keyHeld { key = KeyCode(keyboardCode) }
+        keyHeld = held
+    }
+}

@@ -1,0 +1,49 @@
+//
+// CardAssets.swift8
+// LadyBug
+//
+// CardAssets provides level card text and vegetable names.
+//
+// Ownership: text, offsets and lengths.
+// Dependencies: Vegetable.Kind order.
+//
+
+struct CardAssets {
+    // The heading and good-luck message precede the vegetable names.
+    static let PART_START: UInt8 = 0
+    static let PART_CHARACTERS: UInt8 = 4
+    static let LUCK_START: UInt8 = PART_START + PART_CHARACTERS
+    static let LUCK_CHARACTERS: UInt8 = 9
+
+    // Text lengths exclude the final NUL.
+    static let TEXT: [UInt8] =
+        "PART" +
+        "GOOD LUCK" +
+        "CUCUMBER" +
+        "EGGPLANT" +
+        "CARROT" +
+        "RADISH" +
+        "PARSLEY" +
+        "TOMATO" +
+        "PUMPKIN" +
+        "BAMBOO SHOOT" +
+        "JAPANESE RADISH" +
+        "MUSHROOM" +
+        "POTATO" +
+        "ONION" +
+        "CHINESE CABBAGE" +
+        "TURNIP" +
+        "RED PEPPER" +
+        "CELERY" +
+        "SWEET POTATO" +
+        "HORSERADISH"
+
+    static let NAME_START: [UInt8 x Vegetable.KIND_COUNT] = [
+        13, 21, 29, 35, 41, 48, 54, 61, 73, 88, 96, 102, 107, 122, 128, 138,
+        144, 156
+    ]
+    static let NAME_LENGTH: [UInt8 x Vegetable.KIND_COUNT] = [
+        8, 8, 6, 6, 7, 6, 7, 12, 15, 8, 6, 5, 15, 6, 10, 6,
+        12, 11
+    ]
+}

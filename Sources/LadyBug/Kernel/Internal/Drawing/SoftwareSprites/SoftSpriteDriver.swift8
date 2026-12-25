@@ -1,0 +1,30 @@
+//
+// SoftSpriteDriver.swift8
+// LadyBug
+//
+// SoftSpriteDriver prepares and submits software sprites.
+//
+// Ownership: sprite cache and frame slots.
+// Dependencies: scene records, glyph compositor and frame limits.
+//
+
+struct SoftSpriteDriver {
+    static let SLOT_COUNT: UInt8 = 4
+    static let SLOT_MASKS: [UInt8 x SLOT_COUNT] = [
+        1, 2, 4, 8
+    ]
+
+    // Cache state shared with scene entry and reload.
+    static var cacheState: UInt8
+
+    // Selected slot pixel pointers and loaded Y limit.
+    private static var selectedPixelLow: [UInt8 x SLOT_COUNT]
+    private static var selectedPixelHigh: [UInt8 x SLOT_COUNT]
+    private static var yLimit: UInt8
+
+    // During setup, cache a Board species or Instruction image 0. Title caches all its poses on entry.
+    @extern static func prepare(image: UInt8)
+
+    // Validate and submit one of four software-image slots to the open frame.
+    @extern static func submit(slot: UInt8, image: UInt8, x: UInt8, y: UInt8, overlay: GraphicsDriver.Color)
+}

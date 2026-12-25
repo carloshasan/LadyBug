@@ -1,0 +1,57 @@
+//
+// GlyphDriver.swift8
+// LadyBug
+//
+// GlyphDriver draws glyphs and decals across tile cells.
+//
+// Ownership: placement, clipping, ink and masks for each cell.
+// Dependencies: artwork tables, TileDriver workspace and frame state.
+//
+
+struct GlyphDriver {
+    private static let SPACE: UInt8 = 32
+
+    // Selected artwork pointers and dimensions.
+    private static var bits: UInt16
+    private static var mask: UInt16
+    private static var width: UInt8
+    private static var height: UInt8
+    private static var maskStride: UInt8 // Zero for a fixed column mask, otherwise equal to width.
+
+    // Placement and pixel-ink selection.
+    private static var originX: UInt8
+    private static var line: UInt8
+    private static var fill: UInt8
+    private static var pf3: Bool
+
+    // Draw into tile cells unless the frame is pending or blocked.
+    static func draw(character: UInt8, x: UInt8, line: UInt8, ink: UInt8) {
+        if character != SPACE {
+            prepareGlyph(character: character, x: x, line: line, ink: ink)
+        }
+    }
+
+    // Compose both decal halves before releasing shared scratch.
+    @calls(GlyphDriver.drawGlyph)
+    @extern static func drawDecal(leftHalf: UInt8, rightHalf: UInt8, x: UInt8, line: UInt8)
+
+    // Both assembly entries prepare the art before calling drawGlyph.
+    @calls(GlyphDriver.drawGlyph)
+    @extern private static func prepareGlyph(character: UInt8, x: UInt8, line: UInt8, ink: UInt8)
+
+    // Fill one clipped cell. Empty masks leave the destination untouched.
+    @extern private static func prepareCell(row: UInt8, column: UInt8) -> Bool
+
+    private static func drawGlyph() {
+        let first: UInt8 = line >> 3
+        let last: UInt8 = (line + height - 1) >> 3
+        for row in first..<(last + 1) {
+            for column in 0..<width {
+                if prepareCell(row: row, column: column) {
+                    TileDriver.compose(column: (originX >> 2) + column, row: row, pf3: pf3)
+                    if FrameDriver.imageState == FrameDriver.State.BLOCKED { return }
+                }
+            }
+        }
+    }
+}

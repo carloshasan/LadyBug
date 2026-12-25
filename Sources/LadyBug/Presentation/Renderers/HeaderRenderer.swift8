@@ -1,0 +1,40 @@
+//
+// HeaderRenderer.swift8
+// LadyBug
+//
+// HeaderRenderer redraws changed header cells.
+//
+// Ownership: last drawn masks and tile selection.
+// Dependencies: FrameView, HeaderAssets and GraphicsDriver.
+//
+
+struct HeaderRenderer {
+    private static var lit: [UInt8 x HeaderAssets.HEADER_BOXES]
+
+    static func reset() {
+        for box in 0..<HeaderAssets.HEADER_BOXES { lit[box] = 0 }
+    }
+
+    static func render() {
+        if FrameView.headerMasks[HeaderAssets.SPECIAL_BOX] == lit[HeaderAssets.SPECIAL_BOX]
+            && FrameView.headerMasks[HeaderAssets.EXTRA_BOX] == lit[HeaderAssets.EXTRA_BOX]
+            && FrameView.headerMasks[HeaderAssets.MULTIPLIER_BOX] == lit[HeaderAssets.MULTIPLIER_BOX] { return }
+        for box in 0..<HeaderAssets.HEADER_BOXES {
+            let changed: UInt8 = FrameView.headerMasks[box] ^ lit[box]
+            if changed != 0 {
+                for cell in HeaderAssets.BOX_START[box]..<HeaderAssets.BOX_START[box + 1] {
+                    let first: UInt8 = HeaderAssets.CELL_BIT[cell << 1]
+                    let second: UInt8 = HeaderAssets.CELL_BIT[(cell << 1) + 1]
+                    if (changed & (first | second)) != 0 {
+                        var variant: UInt8 = (FrameView.headerMasks[box] & first) != 0 ? 1 : 0
+                        if (FrameView.headerMasks[box] & second) != 0 { variant |= 2 }
+                        GraphicsDriver.drawTile(band: FrameView.Layout.HEADER_BAND,
+                            column: HeaderAssets.CELL_COLUMN[cell], row: HeaderAssets.CELL_ROW,
+                            code: HeaderAssets.CELL_CODE[(cell << 2) + variant], decalHalf: 255)
+                    }
+                }
+                lit[box] = FrameView.headerMasks[box]
+            }
+        }
+    }
+}

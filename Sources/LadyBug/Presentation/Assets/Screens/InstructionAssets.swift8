@@ -1,0 +1,30 @@
+//
+// InstructionAssets.swift8
+// LadyBug
+//
+// InstructionAssets provides text and images for the instruction screen.
+//
+// Ownership: labels, decal halves and reward image IDs.
+// Dependencies: Decals.png and player image IDs.
+//
+
+struct InstructionAssets {
+    static let HIGH_SIZE: UInt8 = 4
+    static let POINTS_SIZE: UInt8 = 6
+    static let INSTRUCTION_SIZE: UInt8 = 11
+
+    // Decals.png cells 2 (flower), 3 (reward) and 17 (letter X).
+    static let FLOWER_LEFT_HALF: UInt8 = 4
+    static let FLOWER_RIGHT_HALF: UInt8 = FLOWER_LEFT_HALF + 1
+    static let REWARD_LEFT_HALF: UInt8 = 6
+    static let REWARD_RIGHT_HALF: UInt8 = REWARD_LEFT_HALF + 1
+    static let LETTER_LEFT_HALF: UInt8 = 34
+    static let LETTER_RIGHT_HALF: UInt8 = LETTER_LEFT_HALF + 1
+
+    static let LADYBUG_REWARD: UInt8 = 153
+    static let VEGETABLE_REWARD: UInt8 = 177
+
+    static let POINTS: [UInt8] = "POINTS"
+    static let HIGH: [UInt8] = "1ST "
+    static let INSTRUCTION: [UInt8] = "INSTRUCTION"
+}

@@ -1,0 +1,100 @@
+//
+// StatusRenderer.swift8
+// LadyBug
+//
+// StatusRenderer draws the text beside the status icons.
+//
+// Ownership: status formatting and last drawn values.
+// Dependencies: FrameView, Score, CardAssets, Decimal and GraphicsDriver.
+//
+
+struct StatusRenderer {
+    private static var shownLives: UInt8
+    private static var shownCharacters: [UInt8 x Score.DIGITS]
+
+    // After entry, update at most one character per frame. Lives take priority.
+    static func render() {
+        if shownCharacters[0] == 255 {
+            renderText()
+        } else if shownLives != FrameView.data.lives {
+            renderLives()
+        } else {
+            renderScore(all: false)
+        }
+    }
+
+    @inline static func reset() {
+        shownCharacters[0] = 255
+    }
+
+    private static func renderLives() {
+        GraphicsDriver.drawBitmapChar(character: '0' + FrameView.data.lives, x: FrameView.Layout.LIVES_X +
+            BitmapFontAssets.TEXT_PITCH,
+            line: FrameView.Layout.STATUS_LINE, ink: GraphicsDriver.Ink.PF1)
+        shownLives = FrameView.data.lives
+    }
+
+    @inline private static func renderText() {
+        // Lives and vegetable value.
+        GraphicsDriver.drawBitmapChar(
+            character: 'x',
+            x: FrameView.Layout.LIVES_X,
+            line: FrameView.Layout.STATUS_LINE,
+            ink: GraphicsDriver.Ink.PF1
+        )
+        renderLives()
+        number(value: FrameView.data.points, x: FrameView.Layout.POINTS_X, ink: GraphicsDriver.Ink.PF2)
+
+        // Level and right-aligned score.
+        for index in 0..<CardAssets.PART_CHARACTERS {
+            GraphicsDriver.drawBitmapChar(
+                character: CardAssets.TEXT[CardAssets.PART_START + index],
+                x: FrameView.Layout.STATUS_PART_X + BitmapFontAssets.TEXT_PITCH * index,
+                line: FrameView.Layout.STATUS_LINE,
+                ink: GraphicsDriver.Ink.PF0
+            )
+        }
+        number(
+            value: UInt16(FrameView.data.level),
+            x: FrameView.Layout.STATUS_PART_X + FrameView.Layout.STATUS_LEVEL_OFFSET_X,
+            ink: GraphicsDriver.Ink.PF0
+        )
+        renderScore(all: true)
+        // Draw the fixed trailing zero once.
+        GraphicsDriver.drawBitmapChar(character: '0',
+            x: FrameView.Layout.SCORE_X + BitmapFontAssets.TEXT_PITCH * Score.DIGITS,
+            line: FrameView.Layout.STATUS_LINE, ink: GraphicsDriver.Ink.PF1)
+    }
+
+    // Track spaces too, so a shorter score clears old digits.
+    private static func renderScore(all: Bool) {
+        var leading: Bool = true
+        for index in 0..<Score.DIGITS {
+            let digit: UInt8 = FrameView.data.score[Score.DIGITS - 1 - index]
+            if digit != 0 { leading = false }
+            let character: UInt8 = leading ? ' ' : '0' + digit
+            if all || shownCharacters[index] != character {
+                GraphicsDriver.drawBitmapChar(character: character,
+                    x: FrameView.Layout.SCORE_X + BitmapFontAssets.TEXT_PITCH * index,
+                    line: FrameView.Layout.STATUS_LINE, ink: GraphicsDriver.Ink.PF1)
+                shownCharacters[index] = character
+                if !all { return }
+            }
+        }
+    }
+
+    private static func number(value: UInt16, x: UInt8, ink: UInt8) {
+        Decimal.remaining = value
+        var column: UInt8 = x
+        var shown: Bool = false
+        for index in 0..<Decimal.DIGITS {
+            let digit: UInt8 = Decimal.takeDigit(index: index)
+            if digit != 0 || shown || index == Decimal.DIGITS - 1 {
+                GraphicsDriver.drawBitmapChar(character: '0' + digit, x: column,
+                    line: FrameView.Layout.STATUS_LINE, ink: ink)
+                column += BitmapFontAssets.TEXT_PITCH
+                shown = true
+            }
+        }
+    }
+}

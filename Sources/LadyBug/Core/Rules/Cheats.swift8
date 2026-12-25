@@ -1,0 +1,64 @@
+//
+// Cheats.swift8
+// LadyBug
+//
+// Cheats handles toggles and level jumps.
+//
+// Ownership: cheat flags and pending level requests.
+// Dependencies: command and current level.
+//
+
+struct Cheats {
+    enum Command: UInt8 {
+        // Skip apply() when no command is pending.
+        case NONE = 0
+        // Ignore insect contact and consume skulls safely.
+        case INVINCIBLE = 1
+        case INFINITE_LIVES = 2
+        case NEXT_LEVEL = 3
+        // Keep level commands consecutive so their offsets give the level number.
+        case LEVEL_1 = 4
+        case LEVEL_2 = 5
+        case LEVEL_3 = 6
+        case LEVEL_4 = 7
+        case LEVEL_5 = 8
+        case LEVEL_6 = 9
+        case LEVEL_7 = 10
+        case LEVEL_8 = 11
+        case LEVEL_9 = 12
+        case LEVEL_10 = 13
+        // Complete either word through the normal reward sequence.
+        case SPECIAL = 14
+        case EXTRA = 15
+    }
+
+    var invincible: Bool
+    var infiniteLives: Bool
+    var cheated: Bool
+    var jumpLevel: UInt8
+
+    func reset() {
+        self.invincible = false
+        self.infiniteLives = false
+        self.cheated = false
+        self.jumpLevel = 0
+    }
+
+    func apply(command: Cheats.Command, level: UInt8) {
+        self.cheated = true
+        self.jumpLevel = 0
+        if command == Command.INVINCIBLE {
+            self.invincible = !self.invincible
+        } else if command == Command.INFINITE_LIVES {
+            self.infiniteLives = !self.infiniteLives
+        } else if command == Command.NEXT_LEVEL {
+            self.jumpLevel = level + 1              // Level 255 wraps to zero, canceling the jump.
+        } else if UInt8(Command.LEVEL_1) <= UInt8(command) && UInt8(command) <= UInt8(Command.LEVEL_10) {
+            self.jumpLevel = UInt8(command) - UInt8(Command.LEVEL_1) + 1
+        }
+    }
+
+    func clearJump() {
+        self.jumpLevel = 0
+    }
+}

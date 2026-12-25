@@ -1,0 +1,386 @@
+{
+    "bitmaps": "PlayerBitmaps.png",
+    "width": 8,
+    "height": 16,
+    "colorMap": "../ColorMap.json",
+    "sprites": {
+        "walkUp1": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 0, "color": "RED" },
+                { "cell": 1, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkUp2": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 0, "color": "RED" },
+                { "cell": 2, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkUp3": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 0, "color": "RED" },
+                { "cell": 3, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkDown1": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 4, "color": "RED" },
+                { "cell": 5, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkDown2": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 4, "color": "RED" },
+                { "cell": 6, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkDown3": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 4, "color": "RED" },
+                { "cell": 7, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkLeft1": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 10, "color": "RED" },
+                { "cell": 11, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkLeft2": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 10, "color": "RED" },
+                { "cell": 12, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkLeft3": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 10, "color": "RED" },
+                { "cell": 13, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkRight1": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 14, "color": "RED" },
+                { "cell": 15, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkRight2": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 14, "color": "RED" },
+                { "cell": 16, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "walkRight3": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 14, "color": "RED" },
+                { "cell": 17, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "death1": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 20, "color": "RED" }
+            ]
+        },
+        "death2": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 21, "color": "RED" }
+            ]
+        },
+        "death3": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 22, "color": "RED" }
+            ]
+        },
+        "death4": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 23, "color": "RED" }
+            ]
+        },
+        "death5": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 24, "color": "RED" },
+                { "cell": 24, "color": "YELLOW_GREEN" }
+            ]
+        },
+        "death6": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 25, "color": "WHITE" }
+            ]
+        },
+        "death7": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 26, "color": "WHITE" }
+            ]
+        },
+        "death8": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 27, "color": "WHITE" }
+            ]
+        },
+        "death9": {
+            "height": 16,
+            "blend": true,
+            "planes": [
+                { "cell": 28, "color": "WHITE" }
+            ]
+        },
+        "pointsRedX1": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 30, "color": "WHITE" },
+                { "cell": 36, "color": "WHITE" }
+            ]
+        },
+        "pointsRedX2": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 31, "color": "WHITE" },
+                { "cell": 37, "color": "WHITE" }
+            ]
+        },
+        "pointsRedX3": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 31, "color": "WHITE" },
+                { "cell": 38, "color": "WHITE" }
+            ]
+        },
+        "pointsRedX5": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 31, "color": "WHITE" },
+                { "cell": 39, "color": "WHITE" }
+            ]
+        },
+        "pointsYellowX1": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 32, "color": "WHITE" },
+                { "cell": 36, "color": "WHITE" }
+            ]
+        },
+        "pointsYellowX2": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 33, "color": "WHITE" },
+                { "cell": 37, "color": "WHITE" }
+            ]
+        },
+        "pointsYellowX3": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 33, "color": "WHITE" },
+                { "cell": 38, "color": "WHITE" }
+            ]
+        },
+        "pointsYellowX5": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 33, "color": "WHITE" },
+                { "cell": 39, "color": "WHITE" }
+            ]
+        },
+        "pointsBlueX1": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 34, "color": "WHITE" },
+                { "cell": 36, "color": "WHITE" }
+            ]
+        },
+        "pointsBlueX2": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 35, "color": "WHITE" },
+                { "cell": 37, "color": "WHITE" }
+            ]
+        },
+        "pointsBlueX3": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 35, "color": "WHITE" },
+                { "cell": 38, "color": "WHITE" }
+            ]
+        },
+        "pointsBlueX5": {
+            "height": 12,
+            "sideBySide": true,
+            "blend": true,
+            "planes": [
+                { "cell": 35, "color": "WHITE" },
+                { "cell": 39, "color": "WHITE" }
+            ]
+        },
+        "instructionReward": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 59, "color": "RED" }
+            ]
+        },
+        "eggplant": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 40, "color": "DARK_PURPLE" }
+            ]
+        },
+        "carrot": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 41, "color": "GOLD" },
+                { "cell": 42, "color": "LIGHT_GOLD" }
+            ]
+        },
+        "radish": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 43, "color": "RED" }
+            ]
+        },
+        "tomato": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 44, "color": "RED" }
+            ]
+        },
+        "pumpkin": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 45, "color": "GOLD" },
+                { "cell": 46, "color": "LIGHT_GOLD" }
+            ]
+        },
+        "bambooShoot": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 47, "color": "GOLD" },
+                { "cell": 48, "color": "LIGHT_GOLD" }
+            ]
+        },
+        "mushroom": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 50, "color": "GOLD" },
+                { "cell": 51, "color": "LIGHT_GOLD" }
+            ]
+        },
+        "potato": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 49, "color": "LIGHT_GOLD" }
+            ]
+        },
+        "onion": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 52, "color": "LIGHT_GOLD" },
+                { "cell": 53, "color": "GOLD" }
+            ]
+        },
+        "turnip": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 54, "color": "LIGHT_GOLD" }
+            ]
+        },
+        "redPepper": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 55, "color": "RED" }
+            ]
+        },
+        "sweetPotato": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 56, "color": "MAGENTA" }
+            ]
+        },
+        "cucumber": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 57, "color": "LIGHT_GOLD" }
+            ]
+        },
+        "horseradish": {
+            "height": 14,
+            "free": true,
+            "planes": [
+                { "cell": 58, "color": "PALE_GREEN" }
+            ]
+        }
+    }
+}

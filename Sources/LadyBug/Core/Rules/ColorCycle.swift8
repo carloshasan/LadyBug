@@ -1,0 +1,65 @@
+//
+// ColorCycle.swift8
+// LadyBug
+//
+// ColorCycle controls disc colors during play and instructions.
+//
+// Ownership: elapsed time and fast-cycle selection.
+// Dependencies: Color and fixed cycle durations.
+//
+
+// The instruction screen gives red, yellow and blue equal time.
+struct ColorCycle {
+    private static let RED_FRAMES: UInt16 = 31
+    private static let YELLOW_FRAMES: UInt16 = 149
+    private static let PERIOD_FRAMES: UInt16 = 600
+    private static let INSTRUCTION_THIRD_FRAMES: UInt16 = 20
+    private static let INSTRUCTION_PERIOD_FRAMES: UInt16 = 3 * ColorCycle.INSTRUCTION_THIRD_FRAMES
+    private static let MIDDLE: [UInt8] = [
+        ColorCycle.INSTRUCTION_THIRD_FRAMES * UInt8(Color.RED) + ColorCycle.INSTRUCTION_THIRD_FRAMES / 2,
+        ColorCycle.INSTRUCTION_THIRD_FRAMES * UInt8(Color.YELLOW) + ColorCycle.INSTRUCTION_THIRD_FRAMES / 2,
+        ColorCycle.INSTRUCTION_THIRD_FRAMES * UInt8(Color.BLUE) + ColorCycle.INSTRUCTION_THIRD_FRAMES / 2
+    ]
+
+    private var elapsed: UInt16
+    private var fast: Bool
+
+    func reset(fast: Bool) {
+        self.elapsed = 0
+        self.fast = fast
+    }
+
+    func step() {
+        self.elapsed += 1
+        if self.fast ? self.elapsed >= INSTRUCTION_PERIOD_FRAMES : self.elapsed >= PERIOD_FRAMES {
+            self.elapsed = 0
+        }
+    }
+
+    func color() -> Color {
+        if self.fast {
+            if self.elapsed < INSTRUCTION_THIRD_FRAMES {
+                return Color.RED
+            }
+            if self.elapsed < 2 * INSTRUCTION_THIRD_FRAMES {
+                return Color.YELLOW
+            }
+            return Color.BLUE
+        }
+        if self.elapsed < RED_FRAMES {
+            return Color.RED
+        }
+        if self.elapsed < RED_FRAMES + YELLOW_FRAMES {
+            return Color.YELLOW
+        }
+        return Color.BLUE
+    }
+
+    func isMiddleIn(frames: UInt8, color: Color) -> Bool {
+        var elapsed: UInt16 = self.elapsed + frames
+        while elapsed >= INSTRUCTION_PERIOD_FRAMES {
+            elapsed -= INSTRUCTION_PERIOD_FRAMES
+        }
+        return elapsed == MIDDLE[UInt8(color)]
+    }
+}

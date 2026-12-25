@@ -1,0 +1,46 @@
+//
+// SceneLoader.swift8
+// LadyBug
+//
+// SceneLoader resets the display and loads the selected scene.
+//
+// Ownership: scene state, display shutdown and entry checks.
+// Dependencies: FrameDriver, ANTIC and GTIA registers.
+//
+
+struct SceneLoader {
+    // The base scene selects the layout. The requested scene selects the artwork.
+    static var baseScene: GraphicsDriver.Scene
+    private static var displayDark: UInt8
+
+    // Only VBI runs while the scene decodes.
+    private static let ENABLE_VBI: UInt8 = 0x40
+    private static let ENABLE_DLI: UInt8 = 0x80
+
+    // ANTIC registers.
+    @volatile @address(0xd40e) private static var nmiEnable: UInt8
+    @volatile @address(0xd400) private static var dma: UInt8
+
+    // GTIA registers.
+    @volatile @address(0xd000) private static var playerPosition0: UInt8
+    @volatile @address(0xd001) private static var playerPosition1: UInt8
+    @volatile @address(0xd002) private static var playerPosition2: UInt8
+    @volatile @address(0xd003) private static var playerPosition3: UInt8
+
+    // Leave the scene unchanged if a frame is open or pending.
+    @calls(SceneLoader.resetScene, FrameDriver.completeSceneSetup)
+    @extern static func loadScene(scene: GraphicsDriver.Scene)
+
+    // Stop rendering and reset frame preparation.
+    static func resetScene() {
+        nmiEnable = 0
+        // Hide players before stopping DMA. Raster setup restores their positions.
+        playerPosition0 = 0
+        playerPosition1 = 0
+        playerPosition2 = 0
+        playerPosition3 = 0
+        dma = 0
+        displayDark = 1
+        FrameDriver.reset()
+    }
+}

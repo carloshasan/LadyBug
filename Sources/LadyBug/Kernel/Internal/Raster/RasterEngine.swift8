@@ -1,0 +1,48 @@
+//
+// RasterEngine.swift8
+// LadyBug
+//
+// RasterEngine runs raster programs and synchronizes scene rows.
+//
+// Ownership: NMI dispatch, bank execution, register counts and row synchronization.
+// Dependencies: raster layout, FrameDriver bank selection and VBIService.
+//
+
+struct RasterEngine {
+    // Each bank tracks its own scene register writes.
+    static let ROW_COUNT: UInt8 = 6
+    static var ownCounts0: [UInt8 x ROW_COUNT]
+    static var ownCounts1: [UInt8 x ROW_COUNT]
+
+    // Rows use immediate loads and absolute stores, including WSYNC.
+    static let TOP_ROW_WRITES: UInt8 = 6
+    static let PLAYFIELD_ROW_WRITES: UInt8 = 5
+    static let LOWER_ROW_WRITES: UInt8 = 1
+    static let PLAYER_TOP_WRITES: UInt8 = 10
+    static let PLAYER_DLI_WRITES: UInt8 = 9
+    static let ROW_LOAD_BYTES: UInt8 = 2
+    static let ROW_STORE_BYTES: UInt8 = 3
+    static let ROW_WRITE_BYTES: UInt8 = ROW_LOAD_BYTES + ROW_STORE_BYTES
+    static let ROW_VALUE_OFFSET: UInt8 = 1
+    static let ROW_REGISTER_OFFSET: UInt8 = ROW_LOAD_BYTES + ROW_VALUE_OFFSET
+    // DLI rows load A/X/Y, write WSYNC, then store the prefetched registers.
+    static let ROW_PREFETCH_WRITES: UInt8 = 3
+    static let ROW_PREFETCH_REGISTER_BIAS: UInt8 = ROW_STORE_BYTES + ROW_VALUE_OFFSET
+    static let ROW_PREFETCH_BYTES: UInt8 = ROW_PREFETCH_WRITES * ROW_WRITE_BYTES + ROW_STORE_BYTES
+    static let ROW_PREFETCH_REGISTER_OFFSET: UInt8 = ROW_PREFETCH_BYTES + ROW_REGISTER_OFFSET
+
+    static let OWN_ROW_OFFSETS: [UInt8] = [
+        6 * ROW_WRITE_BYTES, 5 * ROW_WRITE_BYTES, 4 * ROW_WRITE_BYTES,
+        3 * ROW_WRITE_BYTES, 2 * ROW_WRITE_BYTES, ROW_WRITE_BYTES, 0
+    ]
+    static let SINGLE_WRITE_PREFETCH_OFFSETS: [UInt8] = [
+        ROW_WRITE_BYTES + ROW_STORE_BYTES, 0
+    ]
+    static let PREFETCH_OFFSETS: [UInt8] = [
+        5 * ROW_WRITE_BYTES + ROW_STORE_BYTES, 4 * ROW_WRITE_BYTES,
+        3 * ROW_WRITE_BYTES, 2 * ROW_WRITE_BYTES, ROW_WRITE_BYTES, 0
+    ]
+
+    // Startup only: disable NMI/DMA, then install the dispatcher in the hardware vector.
+    @extern static func initialize()
+}

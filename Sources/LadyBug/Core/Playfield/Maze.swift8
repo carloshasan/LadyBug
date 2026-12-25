@@ -1,0 +1,176 @@
+//
+// Maze.swift8
+// LadyBug
+//
+// Maze answers geometry queries and tracks open routes.
+//
+// Ownership: cell geometry and open exits.
+// Dependencies: Dir, Turnstile and World.
+//
+
+// Actors and pursuit share the same exit map. Each gate turn updates four cells.
+
+struct Maze {
+    static let COLUMNS: UInt8 = 11
+    static let ROWS: UInt8 = 11
+    static let CELLS: UInt8 = Maze.COLUMNS * Maze.ROWS
+    // Each cell spans an eight-unit lane and a four-unit gutter.
+    static let CELL_W: UInt8 = 12
+    static let CELL_H: UInt8 = 8
+    static let NO_TURNSTILE: UInt8 = 255
+    static let CELL_H_SHIFT: UInt8 = 3
+    // One bit per direction. NONE has no bit.
+    static let DIR_BIT: [UInt8] = [
+        1 << UInt8(Dir.UP), 1 << UInt8(Dir.DOWN), 1 << UInt8(Dir.LEFT), 1 << UInt8(Dir.RIGHT), 0
+    ]
+    // Wrapping addition treats 255 as a step of -1.
+    static let DIR_DX: [UInt8] = [0, 0, 255, 1, 0]
+    static let DIR_DY: [UInt8] = [255, 1, 0, 0, 0]
+    // Cell offsets wrap in the same way.
+    static let DIR_STEP: [UInt8] = [245, 11, 255, 1, 0]
+    // Open exits with all turnstiles in their starting positions.
+    private static let OPEN_START: [UInt8] = [
+        10, 12, 12, 14, 12, 14, 12, 14, 12, 12,  6,  3,  8,  6,  3,  2,
+         3,  2,  3, 10,  4,  3,  3, 10, 13,  5,  9, 15,  5,  9, 13,  6,
+         3,  3,  1, 10, 12,  4,  3,  8, 12,  6,  1,  3, 11, 12,  7, 10,
+        14, 15, 14,  6, 11, 12,  7, 11,  6,  3,  3,  3,  1,  3,  3,  3,
+        10,  7,  3,  3,  3,  3, 11, 14,  7,  3,  3,  3,  3,  3,  1,  3,
+         3,  1,  3,  1,  3,  3,  1,  3, 11, 12, 13, 13, 12, 15, 12, 13,
+        13, 12,  7,  3,  8, 12, 12,  6,  3, 10, 12, 12,  4,  3,  9, 12,
+        12, 12, 13, 13, 13, 12, 12, 12,  5
+    ]
+    // Wall bits run from low to high in UP, DOWN, LEFT, RIGHT order.
+    static let WALLS: [[UInt8]] = [
+        [ 5,  1,  1,  1,  3,  1,  3,  1,  1,  1,  9],
+        [12,  6,  8,  4,  9, 12,  5,  8,  4, 10, 12],
+        [ 4,  1,  0,  0,  2,  0,  2,  0,  0,  1,  8],
+        [ 4, 10,  4,  0,  9, 12,  5,  0,  8,  6,  8],
+        [ 4,  3,  8,  4,  0,  0,  0,  8,  4,  3,  8],
+        [ 4,  9,  4,  8, 12, 14, 12,  4,  8,  5,  8],
+        [12,  4,  0,  0,  0,  1,  0,  0,  0,  8, 12],
+        [12,  6,  8,  4, 10, 12,  6,  8,  4, 10, 12],
+        [ 4,  3,  2,  0,  1,  0,  1,  0,  2,  3,  8],
+        [12,  5,  1,  2,  8, 12,  4,  2,  1,  9, 12],
+        [ 6,  2,  2,  3,  2,  2,  2,  3,  2,  2, 10]
+    ]
+    // Top edge of each cell. For DOWN, read the next row.
+    private static let HORIZONTAL_TURNSTILE: [[UInt8]] = [
+        [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255],
+        [255,   0,   0, 255, 255, 255, 255, 255,   1,   1, 255],
+        [255, 255, 255,   2,   2, 255,   3,   3, 255, 255, 255],
+        [  4,   4,   5,   5, 255, 255, 255,   6,   6,   7,   7],
+        [255, 255, 255,   8,   8, 255,   9,   9, 255, 255, 255],
+        [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255],
+        [255, 255,  10,  10, 255, 255, 255,  11,  11, 255, 255],
+        [255,  12,  12,  13,  13, 255,  14,  14,  15,  15, 255],
+        [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255],
+        [255, 255, 255,  16,  16, 255,  17,  17, 255, 255, 255],
+        [255,  18,  18, 255, 255, 255, 255, 255,  19,  19, 255],
+        [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]
+    ]
+    // Left edge of each cell. For RIGHT, read the next column.
+    private static let VERTICAL_TURNSTILE: [[UInt8]] = [
+        [255, 255,   0, 255, 255, 255, 255, 255, 255,   1, 255, 255],
+        [255, 255,   0, 255,   2, 255, 255,   3, 255,   1, 255, 255],
+        [255,   4, 255,   5,   2, 255, 255,   3,   6, 255,   7, 255],
+        [255,   4, 255,   5,   8, 255, 255,   9,   6, 255,   7, 255],
+        [255, 255, 255, 255,   8, 255, 255,   9, 255, 255, 255, 255],
+        [255, 255, 255,  10, 255, 255, 255, 255,  11, 255, 255, 255],
+        [255, 255,  12,  10,  13, 255, 255,  14,  11,  15, 255, 255],
+        [255, 255,  12, 255,  13, 255, 255,  14, 255,  15, 255, 255],
+        [255, 255, 255, 255,  16, 255, 255,  17, 255, 255, 255, 255],
+        [255, 255,  18, 255,  16, 255, 255,  17, 255,  19, 255, 255],
+        [255, 255,  18, 255, 255, 255, 255, 255, 255,  19, 255, 255]
+    ]
+    // A turn toggles exits in the four cells around the junction, in row order.
+    private static let FLIP_XOR: [UInt8] = [
+        1 << UInt8(Dir.DOWN) | 1 << UInt8(Dir.RIGHT), 1 << UInt8(Dir.DOWN) | 1 << UInt8(Dir.LEFT),
+        1 << UInt8(Dir.UP) | 1 << UInt8(Dir.RIGHT), 1 << UInt8(Dir.UP) | 1 << UInt8(Dir.LEFT)
+    ]
+    static let CELL_X: [UInt8] = [
+         0,  0,  0,  0,  0,  0,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,
+         1,  1,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  3,  3,
+         3,  3,  3,  3,  3,  3,  3,  3,  3,  3,  4,  4,  4,  4,  4,  4,
+         4,  4,  4,  4,  4,  4,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,
+         5,  5,  6,  6,  6,  6,  6,  6,  6,  6,  6,  6,  6,  6,  7,  7,
+         7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  8,  8,  8,  8,  8,  8,
+         8,  8,  8,  8,  8,  8,  9,  9,  9,  9,  9,  9,  9,  9,  9,  9,
+         9,  9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 11, 11
+    ]
+    static let OFF_X: [UInt8] = [
+         0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11,  0,  1,  2,  3,
+         4,  5,  6,  7,  8,  9, 10, 11,  0,  1,  2,  3,  4,  5,  6,  7,
+         8,  9, 10, 11,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11,
+         0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11,  0,  1,  2,  3,
+         4,  5,  6,  7,  8,  9, 10, 11,  0,  1,  2,  3,  4,  5,  6,  7,
+         8,  9, 10, 11,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11,
+         0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11,  0,  1,  2,  3,
+         4,  5,  6,  7,  8,  9, 10, 11,  0,  1,  2,  3,  4,  5,  6,  7
+    ]
+    static let CENTRE_X: [UInt8] = [0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120]
+    static let ROW_START: [UInt8] = [0, 11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
+
+    private var open: [UInt8 x CELLS]                                 // Current exits by cell.
+
+    func reset() {
+        for k in 0..<Turnstile.COUNT {
+            World.turnstiles[k].reset(initial: Turnstile.INITIAL[k])
+        }
+        for i in 0..<CELLS {
+            self.open[i] = OPEN_START[i]
+        }
+        World.boardChanges.allTurnstiles()
+    }
+
+    func flipTurnstile(k: UInt8) {
+        let at: UInt8 = cellIndex(cx: Turnstile.JX[k], cy: Turnstile.JY[k])
+        World.turnstiles[k].flip()
+        self.open[at] ^= FLIP_XOR[0]
+        self.open[at + 1] ^= FLIP_XOR[1]
+        self.open[at + COLUMNS] ^= FLIP_XOR[2]
+        self.open[at + COLUMNS + 1] ^= FLIP_XOR[3]
+        World.boardChanges.turnstile(k: k)
+    }
+
+    @inline func openWays(cell: UInt8) -> UInt8 {
+        return self.open[cell]
+    }
+
+    // Use a lookup for 12-unit columns and a shift for eight-unit rows.
+    @inline static func cellY(y: UInt8) -> UInt8 {
+        return (y + CELL_H / 2) >> CELL_H_SHIFT
+    }
+
+    @inline static func offY(y: UInt8) -> UInt8 {
+        return y & (CELL_H - 1)
+    }
+
+    @inline static func centreY(cy: UInt8) -> UInt8 {
+        return cy << CELL_H_SHIFT
+    }
+
+    @inline static func cellIndex(cx: UInt8, cy: UInt8) -> UInt8 {
+        return ROW_START[cy] + cx
+    }
+
+    func hasWall(cx: UInt8, cy: UInt8, d: Dir) -> Bool {
+        return WALLS[cy][cx] & DIR_BIT[UInt8(d)] != 0
+    }
+
+    func turnstileAt(cx: UInt8, cy: UInt8, d: Dir) -> UInt8 {
+        var k: UInt8
+        if d == Dir.UP {
+            k = HORIZONTAL_TURNSTILE[cy][cx]
+        } else if d == Dir.DOWN {
+            k = HORIZONTAL_TURNSTILE[cy + 1][cx]
+        } else if d == Dir.LEFT {
+            k = VERTICAL_TURNSTILE[cy][cx]
+        } else {
+            k = VERTICAL_TURNSTILE[cy][cx + 1]
+        }
+        if k != NO_TURNSTILE && World.turnstiles[k].blocks(d: d) {
+            return k
+        }
+        return NO_TURNSTILE
+    }
+}

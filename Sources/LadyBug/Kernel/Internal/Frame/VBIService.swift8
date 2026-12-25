@@ -1,0 +1,41 @@
+//
+// VBIService.swift8
+// LadyBug
+//
+// VBIService commits graphics and sound, then latches input during vertical blank.
+//
+// Ownership: interrupt order, refresh clock and NMI acknowledgement.
+// Dependencies: FrameDriver, SoundDriver, InputDriver and ANTIC.
+//
+
+struct VBIService {
+    // VBlank clock shared with the main loop and publication.
+    @volatile static var vblankClock: UInt8
+
+    // ANTIC interrupt acknowledgement.
+    @volatile @address(0xd40f) private static var interruptAcknowledge: UInt8
+
+    @interrupt static func service() {
+        // Clear this VBI before a later DLI can assert its own status.
+        interruptAcknowledge = 0
+        vblankClock += 1
+        FrameDriver.commit()
+        SoundDriver.commit()
+        InputDriver.latch()
+    }
+
+    // Startup only, with NMI disabled: clear the VBlank clock.
+    @inline static func reset() {
+        vblankClock = 0
+    }
+
+    // Wait for the next refresh.
+    static func waitForVBlank() {
+        waitForClockChange(after: vblankClock)
+    }
+
+    // Wait for the clock to differ from the caller's tick with interrupts enabled.
+    static func waitForClockChange(after: UInt8) {
+        while after == vblankClock { }
+    }
+}

@@ -1,0 +1,13 @@
+//
+// BitmapFontAssets.swift8
+// LadyBug
+//
+// BitmapFontAssets defines the spacing between bitmap characters.
+//
+// Ownership: horizontal advance in pixels.
+// Dependencies: bitmap font glyph width.
+//
+
+struct BitmapFontAssets {
+    static let TEXT_PITCH: UInt8 = 6
+}

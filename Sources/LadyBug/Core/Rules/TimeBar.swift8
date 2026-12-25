@@ -1,0 +1,46 @@
+//
+// TimeBar.swift8
+// LadyBug
+//
+// TimeBar controls when insects leave the nest.
+//
+// Ownership: tick duration, elapsed time, progress and laps.
+// Dependencies: tick duration and bar thresholds.
+//
+
+struct TimeBar {
+    static let FULL_TICKS: UInt8 = 60
+    // Warn when the bar is five-sixths full and an insect is waiting.
+    private static let WARNING_TICK: UInt8 = 50
+
+    private var tickFrames: UInt8
+    private var elapsed: UInt8
+    var ticks: UInt8
+    var lap: UInt8
+
+    func reset(tickFrames: UInt8) {
+        self.tickFrames = tickFrames
+        self.elapsed = 0
+        self.ticks = 0
+        self.lap = 0
+    }
+
+    // Report every bar tick, including the wrap to zero.
+    func step() -> Bool {
+        self.elapsed += 1
+        if self.elapsed < self.tickFrames {
+            return false
+        }
+        self.elapsed = 0
+        self.ticks += 1
+        if self.ticks == FULL_TICKS {
+            self.ticks = 0
+            self.lap ^= 1
+        }
+        return true
+    }
+
+    @inline func atWarning() -> Bool {
+        return self.ticks == WARNING_TICK
+    }
+}

@@ -1,0 +1,52 @@
+//
+// TitleView.swift8
+// LadyBug
+//
+// TitleView composes the title screen from prepared inputs.
+//
+// Ownership: clock input, pose selection, prompt visibility and drawing order.
+// Dependencies: InsectsView, GraphicsDriver, immutable assets and layout constants.
+//
+
+struct TitleView {
+    struct Data {
+        var clock: UInt8
+    }
+
+    private struct Layout {
+        static let PROMPT_PART: UInt8 = 1
+        static let LADYBUG_X: UInt8 = 14
+        static let LADYBUG_LINE: UInt8 = 158
+        static let LADYBUG_FRAME_SHIFT: UInt8 = 2
+    }
+
+    @direct static var data: Data
+    private static var alternateCredit: Bool
+    private static let BLINK_BIT: UInt8 = 16
+
+    // Alternate the title credits when returning from another scene.
+    static func enter() {
+        if GraphicsDriver.currentBaseScene() != GraphicsDriver.Scene.TITLE { alternateCredit = !alternateCredit }
+        GraphicsDriver.loadScene(scene: alternateCredit ? GraphicsDriver.Scene.TITLE_CREDIT : GraphicsDriver.Scene.TITLE)
+    }
+
+    static func prepare() {
+        GraphicsDriver.setColor(
+            part: Layout.PROMPT_PART,
+            register: GraphicsDriver.ColorRegister.PF0,
+            color: TitleView.isPromptVisible() ? GraphicsDriver.Color.EMERALD : GraphicsDriver.Color.BLACK
+        )
+        GraphicsDriver.drawPlayerImage(image: TitleView.ladybugImage(), x: Layout.LADYBUG_X, line: Layout.LADYBUG_LINE)
+        InsectsView.prepare()
+    }
+
+    @inline private static func ladybugImage() -> UInt8 {
+        return ImageSelectionAssets.LADYBUG_WALK[
+            UInt8(Dir.RIGHT) * ImageSelectionAssets.LADYBUG_STRIDE
+            | ((data.clock >> Layout.LADYBUG_FRAME_SHIFT) & (ImageSelectionAssets.LADYBUG_STRIDE - 1))]
+    }
+
+    @inline private static func isPromptVisible() -> Bool {
+        return (data.clock & BLINK_BIT) != 0
+    }
+}

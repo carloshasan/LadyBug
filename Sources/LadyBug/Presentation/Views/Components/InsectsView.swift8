@@ -1,0 +1,57 @@
+//
+// InsectsView.swift8
+// LadyBug
+//
+// Select images and screen positions for visible insects.
+//
+// Ownership: insect poses, placement and overlay colors.
+// Dependencies: ImageSelectionAssets, MazeLayout, GraphicsDriver and Insect.COUNT.
+//
+
+struct InsectsView {
+    struct Data {
+        static let DIRECTION_BITS: UInt8 = 3
+
+        var visible: [Bool x Insect.COUNT]
+        var speciesDirections: [UInt8 x Insect.COUNT]
+        var phases: [UInt8 x Insect.COUNT]
+        var xs: [UInt8 x Insect.COUNT]
+        var ys: [UInt8 x Insect.COUNT]
+    }
+
+    @direct static var data: Data
+    private static let OVERLAY: [GraphicsDriver.Color] = [
+        GraphicsDriver.Color.INSECT_BEETLE,
+        GraphicsDriver.Color.INSECT_ANT,
+        GraphicsDriver.Color.INSECT_PRAYING_MANTIS,
+        GraphicsDriver.Color.INSECT_DUNG_BEETLE,
+        GraphicsDriver.Color.INSECT_RHINO_BEETLE,
+        GraphicsDriver.Color.INSECT_BEE,
+        GraphicsDriver.Color.INSECT_COCOON,
+        GraphicsDriver.Color.INSECT_CATERPILLAR
+    ]
+
+    // Prepare each selected species before composing the first play frame.
+    static func prepareImages() {
+        for slot in 0..<Insect.COUNT {
+            GraphicsDriver.prepareSprites(image:
+                ImageSelectionAssets.INSECT_SPECIES_OFFSET[data.speciesDirections[slot] >> Data.DIRECTION_BITS])
+        }
+    }
+
+    // Select and draw each visible insect's current pose.
+    static func prepare() {
+        for slot in 0..<Insect.COUNT {
+            if data.visible[slot] {
+                let species: UInt8 = data.speciesDirections[slot] >> Data.DIRECTION_BITS
+                let direction: UInt8 = data.speciesDirections[slot] & ((1 << Data.DIRECTION_BITS) - 1)
+                let image: UInt8 = ImageSelectionAssets.INSECT_SPECIES_OFFSET[species] +
+                    ImageSelectionAssets.INSECT_DIRECTION_OFFSET[direction] +
+                    ImageSelectionAssets.INSECT_PHASE_OFFSET[data.phases[slot]]
+                let x: UInt8 = MazeLayout.PIXEL_ORIGIN_X + data.xs[slot]
+                GraphicsDriver.drawSprite(slot: slot, image: image, x: x, y: data.ys[slot],
+                    overlay: OVERLAY[species])
+            }
+        }
+    }
+}

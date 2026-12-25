@@ -1,0 +1,160 @@
+//
+// SoundDriver.swift8
+// LadyBug
+//
+// SoundDriver admits foreground requests and plays accepted sounds during VBI.
+//
+// Ownership: sound state, submission and admission policy.
+// Dependencies: immutable sound tables, dedicated read pointer and the Kernel VBI caller.
+//
+
+struct SoundDriver {
+    // Dense sound IDs match the SoundBank channel rows.
+    enum Sound: UInt8 {
+        case LEVEL_CARD = 0
+        case LEVEL_CLEAR = 1
+        case TICK = 2
+        case TURNSTILE = 3
+        case FLOWER = 4
+        case WARNING = 5
+        case PICKUP = 6
+        case SKULL = 7
+        case LEVEL_START = 8
+        case DEAD = 9
+        case VEGETABLE = 10
+        case FANFARE = 11
+        case SPECIAL = 12
+        case SILENCE = 13
+        case LETTERS = 14
+    }
+
+    private enum State: UInt8 {
+        // Single request handoff.
+        case IDLE = 0
+        case READY = 2
+    }
+
+    // Sound IDs, channel counts and buffer sizes.
+    private static let AUDIO_CHANNELS: UInt8 = 4
+    private static let AUDIO_NONE: UInt8 = 255
+    private static let AUDIO_SOUNDS: UInt8 = 15
+    private static let AUDIO_RECORD_BYTES: UInt8 = 3 // Duration, frequency, control.
+    private static let AUDIO_POINTER_BYTES: UInt8 = AUDIO_CHANNELS << 1
+    private static let AUDIO_REGISTER_BYTES: UInt8 = AUDIO_CHANNELS << 1
+
+    // Sound admission policy bits.
+    private struct Policy {
+        static let STOP_BEFORE_PLAY: UInt8 = 1
+        static let ADMITTED_DURING_MUSIC: UInt8 = 2
+        static let REMEMBER_GUARD: UInt8 = 4
+        static let BLOCKED_BY_GUARD: UInt8 = 8
+    }
+
+    // Foreground writes the request before READY. VBI releases it after admission.
+    private static var soundId: UInt8
+    @volatile private static var audioState: State
+
+    // Admission tracking and active playback.
+    private static var audioMusic: UInt8 // Tracked music ID for admission checks.
+    private static var audioGuard: UInt8 // Tracked guard ID for admission checks.
+    @volatile private static var audioOwner: [UInt8 x AUDIO_CHANNELS] // Playing IDs; AUDIO_NONE means idle.
+    private static var audioDuration: [UInt8 x AUDIO_CHANNELS] // Remaining ticks per channel.
+    private static var audioPointerBytes: [UInt8 x AUDIO_POINTER_BYTES] // Low/high cursors; high zero means idle.
+
+    // Asset views: immutable sound tracks and admission policy.
+    private static let AUDIO_POLICY: [UInt8 x AUDIO_SOUNDS] = [
+        1, 1, 8, 8, 2, 0, 4, 4, 1, 1, 1, 1, 1, 1, 1
+    ] // Admission flags per sound.
+
+    // VBI-only playback work; never used by foreground callers.
+    @zeropage private static var audioPointer: UInt16 // Zero-page cursor for indirect stream reads.
+    private static var channel: UInt8 // Current playback channel.
+    private static var channelByteOffset: UInt8 // Current channel's cursor/register offset: channel * 2.
+    private static var tableOffset: UInt8 // Current sound's track-table offset: soundId * 4.
+
+    // Atari hardware registers: POKEY.
+    @volatile @address(0xd208) private static var pokeyAudioControl: UInt8 // Shared audio clock/filter configuration.
+    @volatile @address(0xd200) private static var pokeyRegisters: [UInt8 x AUDIO_REGISTER_BYTES] // POKEY frequency/control pairs.
+
+    // Initialization: reset sound state and configure POKEY.
+    static func initialize() {
+        for index in 0..<AUDIO_CHANNELS {
+            audioOwner[index] = AUDIO_NONE
+            audioDuration[index] = 0
+        }
+        for index in 0..<AUDIO_POINTER_BYTES {
+            audioPointerBytes[index] = 0
+        }
+        audioMusic = AUDIO_NONE
+        audioGuard = AUDIO_NONE
+        audioState = State.IDLE
+
+        // Configure audio clocks and mute all channels before the first VBI.
+        pokeyAudioControl = 0
+        pokeyRegisters[1] = 0
+        pokeyRegisters[3] = 0
+        pokeyRegisters[5] = 0
+        pokeyRegisters[7] = 0
+    }
+
+    // True if the request was queued. Playback priorities can still suppress it.
+    static func submit(sound: Sound) -> Bool {
+        if audioState != State.IDLE || UInt8(sound) >= AUDIO_SOUNDS { return false }
+        soundId = UInt8(sound)
+        // Set READY last so VBI sees the complete request.
+        audioState = State.READY
+        return true
+    }
+
+    // Foreground only. True when no request is pending and all channels are idle.
+    static func isIdle() -> Bool {
+        // Check the queue first so VBI admission cannot look like silence.
+        return audioState == State.IDLE
+            && audioOwner[0] == AUDIO_NONE && audioOwner[1] == AUDIO_NONE
+            && audioOwner[2] == AUDIO_NONE && audioOwner[3] == AUDIO_NONE
+    }
+
+    // VBI only. Check current channel ownership while admitting a request.
+    private static func hasOwner(sound: UInt8) -> Bool {
+        if sound == AUDIO_NONE { return false }
+        for index in 0..<AUDIO_CHANNELS {
+            if audioOwner[index] == sound { return true }
+        }
+        return false
+    }
+
+    // Decide against the playing channels before installing this one request.
+    private static func admit() {
+        let flags: UInt8 = AUDIO_POLICY[soundId]
+        if (flags & Policy.STOP_BEFORE_PLAY) != 0 {
+            audioMusic = soundId
+            channel = 0
+            while channel < AUDIO_CHANNELS {
+                channelByteOffset = channel << 1
+                silence()
+                channel += 1
+            }
+        } else if hasOwner(audioMusic) {
+            if (flags & Policy.ADMITTED_DURING_MUSIC) == 0 { return }
+        } else if (flags & Policy.BLOCKED_BY_GUARD) != 0 && hasOwner(audioGuard) {
+            return
+        }
+        if (flags & Policy.REMEMBER_GUARD) != 0 { audioGuard = soundId }
+
+        tableOffset = soundId << 2
+        installTracks()
+    }
+
+    @extern private static func installTracks()
+
+    private static func silence() {
+        audioPointerBytes[channelByteOffset + 1] = 0
+        audioDuration[channel] = 0
+        pokeyRegisters[channelByteOffset + 1] = 0
+        audioOwner[channel] = AUDIO_NONE
+    }
+
+    // VBI entry: admit one request and advance playback.
+    @calls(SoundDriver.admit, SoundDriver.silence)
+    @extern static func commit()
+}

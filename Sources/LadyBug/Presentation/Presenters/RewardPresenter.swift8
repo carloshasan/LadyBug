@@ -1,0 +1,135 @@
+//
+// RewardPresenter.swift8
+// LadyBug
+//
+// Coordinate the reward sequence while Core runs the fanfare countdown.
+//
+// Ownership: the frozen board, reward animation and sound timing during fanfare.
+// Dependencies: Core, PlayPresenter, FramePresenter, RewardView, FrameSchedule, GraphicsDriver and AudioPresenter.
+//
+
+struct RewardPresenter {
+    private enum Phase: UInt8 {
+        case BOARD = 0
+        case PAUSE = 1
+        case MUSIC_PENDING = 2
+        case WALKING = 3
+        case APPROACH = 4
+        case PICKUP = 5
+        case INTRO = 6
+        case FINISH = 7
+    }
+
+    // Bound the wait for idle to the 67-refresh cue, one handoff and one retry.
+    private static let AUDIO_TIMEOUT_REFRESHES: UInt8 = 69
+    private static let PAUSE_REFRESHES: UInt8 = 60
+    private static let INTRO_POSES: UInt8 = 3
+    private static let EXTRA_SECOND_PHRASE_STEP: UInt8 = 24
+    // Refreshes leading into each pose from the first heart until the climb.
+    private static let HEART_SPACING: [UInt8 x RewardView.CLIMB - RewardView.FIRST_HEART_STEP] = [
+        3, 4, 4, 4, 5, 4, 4, 4, 4, 3, 3, 3, 4, 4, 4, 5, 5
+    ]
+
+    private static var phase: Phase
+    // Start time in BOARD and PAUSE. Later phases count accepted poses.
+    private static var progress: UInt8
+
+    // Return true only for an accepted frame. Core keeps counting down throughout.
+    static func submit(entering: Bool) -> Bool {
+        if entering {
+            phase = Phase.BOARD
+            progress = GraphicsDriver.vblankClock()
+        }
+        if phase == Phase.INTRO || phase == Phase.FINISH { return submitStationary() }
+        // The last step takes three refreshes. Queue the sound one refresh before it appears.
+        if phase == Phase.APPROACH {
+            phase = Phase.PICKUP
+            return false
+        }
+        if phase == Phase.PICKUP {
+            // The coin is already scheduled. A late sound must not stall the remaining poses.
+            AudioPresenter.submitCoinPickup()
+            phase = Phase.WALKING
+        }
+        if phase == Phase.WALKING { return submitWalk() }
+        if phase == Phase.MUSIC_PENDING { return submitWalkStart() }
+        if phase == Phase.BOARD && !entering
+            && (AudioPresenter.isGameplayAudioIdle() || GraphicsDriver.vblankClock() - progress >= AUDIO_TIMEOUT_REFRESHES) {
+            progress = GraphicsDriver.vblankClock()
+            phase = Phase.PAUSE
+        }
+        if phase == Phase.BOARD || GraphicsDriver.vblankClock() - progress < PAUSE_REFRESHES {
+            return PlayPresenter.submit(entering: entering)
+        }
+        if GraphicsDriver.hasPendingFrame() { return false }
+
+        FramePresenter.enter()
+        FramePresenter.prepare()
+        RewardView.enter(word: World.game.fanfareWord)
+        guard GraphicsDriver.submitFrame(minimumRefreshes: 0) else { return false }
+        FrameSchedule.waitForDisplay()
+        if World.game.fanfareWord == Letters.Word.EXTRA {
+            progress = 0
+            phase = Phase.INTRO
+        } else {
+            submitWalkStart()
+        }
+        return true
+    }
+
+    // Two four-refresh holds, one six-refresh hold and one refresh to publish the first step.
+    private static func submitStationary() -> Bool {
+        if GraphicsDriver.hasPendingFrame() { return false }
+        let intro: Bool = phase == Phase.INTRO
+        if intro && progress == INTRO_POSES {
+            return submitWalkStart()
+        }
+        GraphicsDriver.beginFrame()
+        let distance: UInt8 = intro ? 0 : RewardView.WALK_LENGTH
+        RewardView.prepareExtra(distance: distance, stationarySteps: progress + 1)
+        guard GraphicsDriver.submitFrame(minimumRefreshes: intro && progress == INTRO_POSES - 1 ? 6 : 4) else { return false }
+        progress += 1
+        return true
+    }
+
+    // Retry music once, then animate even if audio stays busy. Only EXTRA submits a step here.
+    private static func submitWalkStart() -> Bool {
+        if !AudioPresenter.submitReward(word: World.game.fanfareWord) && phase != Phase.MUSIC_PENDING {
+            phase = Phase.MUSIC_PENDING
+            return false
+        }
+        progress = 0
+        phase = Phase.WALKING
+        return World.game.fanfareWord == Letters.Word.EXTRA && submitWalk()
+    }
+
+    // Only advance after the driver accepts the pose.
+    private static func submitWalk() -> Bool {
+        if GraphicsDriver.hasPendingFrame() { return false }
+        GraphicsDriver.beginFrame()
+        var spacing: UInt8 = 1 + (progress & 1)
+        let extra: Bool = World.game.fanfareWord == Letters.Word.EXTRA
+        if extra {
+            // Step 24 lands on music tick 34. Keep the reversed cadence for the interval after it.
+            if progress != 0 && progress <= EXTRA_SECOND_PHRASE_STEP { spacing = 1 + ((progress + 1) & 1) }
+            RewardView.prepareExtra(distance: progress + 1, stationarySteps: 0)
+        } else {
+            let step: UInt8 = progress + 1
+            RewardView.prepareWedding(step: step)
+            spacing = 4
+            if step == RewardView.COUPLE_STEP { spacing = 5 }
+            else if step >= RewardView.FIRST_HEART_STEP && step < RewardView.CLIMB {
+                spacing = HEART_SPACING[step - RewardView.FIRST_HEART_STEP]
+            }
+            // The climb starts at refresh 202 and reaches the coin at refresh 271.
+            else if step >= RewardView.CLIMB && step <= RewardView.WEDDING_END { spacing = 3 }
+        }
+        guard GraphicsDriver.submitFrame(minimumRefreshes: spacing) else { return false }
+        progress += 1
+        if progress == (extra ? RewardView.WALK_LENGTH : RewardView.WEDDING_END) {
+            phase = extra ? Phase.FINISH : Phase.APPROACH
+            if extra { progress = 0 }
+        }
+        return true
+    }
+}

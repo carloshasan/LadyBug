@@ -1,0 +1,106 @@
+//
+// LegendRenderer.swift8
+// LadyBug
+//
+// LegendRenderer draws the instruction legend.
+//
+// Ownership: legend formatting and last drawn values.
+// Dependencies: InstructionView, FrameView, Board, Decimal, instruction assets and GraphicsDriver.
+//
+
+struct LegendRenderer {
+    private struct Format {
+        static let POINTS_COLUMN: UInt8 = InstructionView.Layout.LEGEND_POINTS_DIGITS + 1
+        static let MULTIPLIER_COLUMN: UInt8 = POINTS_COLUMN + InstructionAssets.POINTS_SIZE + 1
+    }
+
+    private static var drawn: Bool
+    private static var shownColor: Color
+    private static var nextMultiplierRow: UInt8
+    private static var shownMultiplier: UInt8
+    private static var shownSpecialReward: Bool
+
+    static func reset() { drawn = false }
+
+    static func render() {
+        if drawn
+            && InstructionView.data.color == shownColor
+            && nextMultiplierRow == InstructionView.Layout.LEGEND_ENTRIES
+            && FrameView.data.multiplier == shownMultiplier
+            && InstructionView.data.specialReward == shownSpecialReward { return }
+        if !drawn { drawHeading() }
+        drawItems()
+        drawRewards()
+        drawn = true
+        shownColor = InstructionView.data.color
+        shownMultiplier = FrameView.data.multiplier
+        shownSpecialReward = InstructionView.data.specialReward
+    }
+
+    private static func drawHeading() {
+        for index in 0..<InstructionAssets.INSTRUCTION_SIZE {
+            GraphicsDriver.drawGlyph(character: InstructionAssets.INSTRUCTION[index],
+                x: InstructionView.Layout.HEADING_X + BitmapFontAssets.TEXT_PITCH * index,
+                line: InstructionView.Layout.HEADING_LINE, ink: InstructionView.Layout.TEXT_INK)
+        }
+    }
+
+    @inline private static func drawItems() {
+        for row in 0..<InstructionView.Layout.LEGEND_ENTRIES {
+            if !drawn {
+                GraphicsDriver.drawDecal(
+                    leftHalf: row == 0 ? InstructionAssets.FLOWER_LEFT_HALF : InstructionAssets.LETTER_LEFT_HALF,
+                    rightHalf: row == 0 ? InstructionAssets.FLOWER_RIGHT_HALF : InstructionAssets.LETTER_RIGHT_HALF,
+                    x: InstructionView.Layout.LEGEND_ICON_X, line: InstructionView.Layout.LEGEND_ICON_LINE[row] - 1)
+            }
+            if !drawn || (row != 0 && InstructionView.data.color != shownColor) {
+                renderPoints(row: row)
+            }
+        }
+    }
+
+    @inline private static func drawRewards() {
+        // The header updates on pickup. During the eating pause,
+        // update one multiplier row per frame for the next two frames.
+        if !drawn {
+            nextMultiplierRow = InstructionView.Layout.LEGEND_ENTRIES
+        } else if FrameView.data.multiplier != shownMultiplier {
+            nextMultiplierRow = 0
+        } else if nextMultiplierRow < InstructionView.Layout.LEGEND_ENTRIES {
+            if shownMultiplier == 2 {
+                drawCharacter(character: 'x', column: Format.MULTIPLIER_COLUMN, row: nextMultiplierRow)
+            }
+            drawCharacter(character: '0' + shownMultiplier, column: Format.MULTIPLIER_COLUMN + 1, row: nextMultiplierRow)
+            nextMultiplierRow += 1
+        }
+        if InstructionView.data.specialReward && (!drawn || !shownSpecialReward) {
+            GraphicsDriver.drawDecal(leftHalf: InstructionAssets.REWARD_LEFT_HALF,
+                rightHalf: InstructionAssets.REWARD_RIGHT_HALF,
+                x: InstructionView.Layout.REWARD_X, line: InstructionView.Layout.REWARD_DECAL_LINE - 1)
+        }
+    }
+
+    private static func renderPoints(row: UInt8) {
+        // Flowers use two digits. Only the hundreds digit changes for discs.
+        let first: UInt8 = row == 0 ? 1 : 0
+        Decimal.remaining = row == 0 ? Board.flowerPoints() : Board.discPoints(color: InstructionView.data.color)
+        drawCharacter(character: '0' + Decimal.takeDigit(index: Decimal.DIGITS -
+            InstructionView.Layout.LEGEND_POINTS_DIGITS + first), column: first, row: row)
+        if !drawn {
+            for column in first + 1..<InstructionView.Layout.LEGEND_POINTS_DIGITS {
+                let digit: UInt8 = Decimal.takeDigit(index: Decimal.DIGITS - InstructionView.Layout.LEGEND_POINTS_DIGITS +
+                    column)
+                drawCharacter(character: '0' + digit, column: column, row: row)
+            }
+            for index in 0..<InstructionAssets.POINTS_SIZE {
+                drawCharacter(character: InstructionAssets.POINTS[index], column: Format.POINTS_COLUMN + index, row: row)
+            }
+        }
+    }
+
+    private static func drawCharacter(character: UInt8, column: UInt8, row: UInt8) {
+        GraphicsDriver.drawGlyph(character: character, x: InstructionView.Layout.LEGEND_TEXT_X +
+            BitmapFontAssets.TEXT_PITCH * column, line: InstructionView.Layout.LEGEND_TEXT_LINE[row],
+            ink: InstructionView.Layout.TEXT_INK)
+    }
+}

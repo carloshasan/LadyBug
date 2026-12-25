@@ -1,0 +1,39 @@
+//
+// InsectsPresenter.swift8
+// LadyBug
+//
+// InsectsPresenter copies visible insect values into shared View inputs.
+//
+// Ownership: insect visibility and animation data.
+// Dependencies: Core and InsectsView.
+//
+
+struct InsectsPresenter {
+    // Capture all species for entry-time preparation, including hidden insects.
+    static func prepareSpecies() {
+        for slot in 0..<Insect.COUNT {
+            InsectsView.data.speciesDirections[slot] = UInt8(World.levelConfig.speciesOf(k:
+                slot)) << InsectsView.Data.DIRECTION_BITS
+        }
+    }
+
+    static func prepare() {
+        for slot in 0..<Insect.COUNT {
+            if World.insects[slot].isFree() {
+                InsectsView.data.visible[slot] = false
+            } else {
+                InsectsView.data.visible[slot] = true
+                InsectsView.data.speciesDirections[slot] =
+                    (UInt8(World.insects[slot].species) << InsectsView.Data.DIRECTION_BITS) |
+                        UInt8(World.insects[slot].body.dir)
+                // Title and nest phases advance with time. Walking phases count pixels.
+                InsectsView.data.phases[slot] = World.insects[slot].body.anim
+                if World.game.mode == Game.Mode.TITLE || World.insects[slot].isWaiting() {
+                    InsectsView.data.phases[slot] = InsectsView.data.phases[slot] >> 1
+                }
+                InsectsView.data.xs[slot] = World.insects[slot].body.x
+                InsectsView.data.ys[slot] = World.insects[slot].body.y
+            }
+        }
+    }
+}

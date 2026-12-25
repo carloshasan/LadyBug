@@ -1,0 +1,58 @@
+//
+// InstructionPresenter.swift8
+// LadyBug
+//
+// InstructionPresenter prepares the instruction screen.
+//
+// Ownership: instruction screen data and frame preparation.
+// Dependencies: Core, FrameSchedule, BoardChangesPresenter, instruction Views and GraphicsDriver.
+//
+
+struct InstructionPresenter {
+    static func submit(entering: Bool) -> Bool {
+        let interval: UInt8 = InstructionScreen.STEP_FRAMES
+        guard FrameSchedule.canPrepareFrame(clock: UInt8(World.game.clock), minimumRefreshes: interval) else { return false }
+        prepareFrame(entering: entering)
+        guard GraphicsDriver.submitFrame(minimumRefreshes: interval) else { return false }
+        // Hold each mouth pose for two accepted pictures, even during pauses.
+        if LadybugView.data.alive { LadybugView.data.phase += 1 }
+        BoardChangesPresenter.clearChanges()
+        return true
+    }
+
+    // The view opens the first frame on entry. Open later frames here.
+    @inline private static func prepareFrame(entering: Bool) {
+        if entering { prepareEntryInputs() }
+        else { GraphicsDriver.beginFrame() }
+        prepareInputs()
+        if entering { InstructionView.enter() }
+        InstructionView.prepare(entered: entering)
+    }
+
+    // Reset the ladybug pose and capture the high score on each entry attempt.
+    private static func prepareEntryInputs() {
+        LadybugView.data.phase = 0
+        LadybugView.data.popup = false
+        LadybugView.data.direction = Dir.RIGHT
+        LadybugView.data.ghostX = 0
+        LadybugView.data.ghostY = 0
+        for index in 0..<Score.DIGITS {
+            FrameView.data.highScore[index] = World.score.highDigits[index]
+        }
+    }
+
+    private static func prepareInputs() {
+        InstructionView.data.color = World.colorCycle.color()
+
+        FramePresenter.prepareHeader()
+
+        LadybugView.data.x = World.ladybug.body.x
+        LadybugView.data.y = World.ladybug.body.y
+        let alive: Bool = World.ladybug.isAlive()
+        LadybugView.data.alive = alive
+        if !alive { LadybugView.data.phase = World.ladybug.deathAnim }
+
+        InstructionView.data.extraReward = World.instructionScreen.row > 0
+        InstructionView.data.specialReward = World.instructionScreen.row > 1
+    }
+}

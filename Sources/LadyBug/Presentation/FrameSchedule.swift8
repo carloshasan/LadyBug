@@ -1,0 +1,49 @@
+//
+// FrameSchedule.swift8
+// LadyBug
+//
+// FrameSchedule controls when frames can be prepared.
+//
+// Ownership: frame intervals and deadlines for Player and Playfield updates.
+// Dependencies: GraphicsDriver.
+//
+
+struct FrameSchedule {
+    static let MINIMUM_FRAME_REFRESHES: UInt8 = 3
+    private static let PLAYER_REFRESHES: UInt8 = 1
+    private static let PLAYFIELD_REFRESHES: UInt8 = 2
+
+    private static var nextPlayfieldFrame: UInt8
+
+    // Unpaced screens update on odd simulation ticks.
+    @inline static func canPrepareFrame(clock: UInt8, minimumRefreshes: UInt8) -> Bool {
+        return !GraphicsDriver.hasPendingFrame() && (minimumRefreshes != 0 || (clock & 1) != 0)
+    }
+
+    // Start Playfield timing from the first visible frame.
+    @inline static func startPlayfield(now: UInt8) {
+        nextPlayfieldFrame = now + PLAYFIELD_REFRESHES
+    }
+
+    // Each Player update is due one refresh after its sample.
+    @inline static func playerDeadline(sample: UInt8) -> UInt8 {
+        return sample + PLAYER_REFRESHES
+    }
+
+    // Skip expired deadlines. Keep the next deadline if drawing cannot begin.
+    @inline static func beginPlayfield(now: UInt8) -> Bool {
+        // On the wrapping clock, a difference of 128 or more counts as a past deadline.
+        while nextPlayfieldFrame - now == 0 || nextPlayfieldFrame - now >= 128 {
+            nextPlayfieldFrame += PLAYFIELD_REFRESHES
+        }
+        guard nextPlayfieldFrame - now <= PLAYFIELD_REFRESHES else { return false }
+        guard GraphicsDriver.beginPlayfieldFrame(due: nextPlayfieldFrame) else { return false }
+        nextPlayfieldFrame += PLAYFIELD_REFRESHES
+        return true
+    }
+
+    // Wait until all accepted frames are visible.
+    @inline static func waitForDisplay() {
+        while GraphicsDriver.hasPendingFrame() { GraphicsDriver.waitForVBlank() }
+    }
+}

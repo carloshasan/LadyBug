@@ -1,0 +1,32 @@
+//
+// MazeLayout.swift8
+// LadyBug
+//
+// Shared maze-to-screen geometry for tile and actor rendering.
+//
+// Ownership: maze tile band, pixel origin and raster part.
+// Dependencies: fixed screen geometry.
+//
+
+struct MazeLayout {
+    static let MAZE_BAND: UInt8 = 0
+    static let PLAYFIELD_PART: UInt8 = 1
+    static let PIXEL_ORIGIN_X: UInt8 = 16
+    static let PIXEL_ORIGIN_LINE: UInt8 = 22
+
+    // Each gutter is followed by the cell's two lane columns.
+    static let CELL_COLUMN_PITCH: UInt8 = 3
+    static let FIRST_GUTTER_COLUMN: UInt8 = 3
+    // Map each screen column to a maze cell and lane half.
+    // A value of 255 marks columns outside a lane.
+    static let LANE_CX: [UInt8] = [
+        255, 255, 255, 255, 0, 0, 255, 1, 1, 255, 2, 2, 255, 3, 3, 255,
+        4, 4, 255, 5, 5, 255, 6, 6, 255, 7, 7, 255, 8, 8, 255, 9,
+        9, 255, 10, 10, 255, 255, 255, 255
+    ]
+    static let LANE_HALF: [UInt8] = [
+        255, 255, 255, 255, 0, 1, 255, 0, 1, 255, 0, 1, 255, 0, 1, 255,
+        0, 1, 255, 0, 1, 255, 0, 1, 255, 0, 1, 255, 0, 1, 255, 0,
+        1, 255, 0, 1, 255, 255, 255, 255
+    ]
+}

@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1180" viewBox="0 0 1200 1180" role="img" aria-labelledby="title description">
+<title id="title">Lady Bug: application, Core, presentation and Atari Kernel</title>
+<desc id="description">The application steps Core and Presentation. Presenters submit frames and sound. In live play, Player swaps the Ladybug banks and updates PF3. Playfield applies board changes and writes insect masks to both banks. VBIService advances the clock, commits graphics and sound, then latches input.</desc>
+<style>
+text { font-family: Helvetica, Arial, sans-serif; fill: #243247; }
+.title { font-size: 26px; font-weight: 700; }
+.heading { font-size: 18px; font-weight: 700; }
+.label { font-size: 13px; font-weight: 700; letter-spacing: 1.4px; }
+.body { font-size: 16px; }
+.small { font-size: 14px; fill: #536176; }
+.box { stroke-width: 1.4; }
+.arrow { fill: none; stroke: #66758b; stroke-width: 1.8; marker-end: url(#arrow); }
+.data { fill: none; stroke: #3a75b6; stroke-width: 1.8; stroke-dasharray: 5 4; marker-end: url(#data); }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#66758b"/></marker>
+<marker id="data" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#3a75b6"/></marker>
+</defs>
+<rect width="1200" height="1180" fill="#fff"/>
+<text x="36" y="43" class="title">Lady Bug · runtime architecture</text>
+<text x="36" y="69" class="small">Static components · prepared inputs · bounded queues · interrupt-driven publication</text>
+<rect x="36" y="94" width="1128" height="92" rx="10" fill="#edf2fc" stroke="#94add4" class="box"/>
+<text x="56" y="119" class="label">APPLICATION</text>
+<text x="56" y="146" class="heading">LadyBugApplication</text>
+<text x="330" y="145" class="body">Initialize drivers and Core · consume input · process elapsed ticks · request a screen update</text>
+<text x="330" y="169" class="small">Resynchronize the simulation clock after scene entry when Presentation requests it.</text>
+<path d="M208 186 V234" class="arrow"/>
+<path d="M800 186 V234" class="arrow"/>
+<text x="221" y="218" class="small">Game.step(controls:)</text>
+<text x="814" y="218" class="small">step(clock:) per tick · submit() after catch-up</text>
+<rect x="36" y="238" width="344" height="272" rx="10" fill="#eaf0fc" stroke="#94add4" class="box"/>
+<text x="56" y="266" class="label">CORE</text>
+<text x="56" y="297" class="heading">World / Game / Board</text>
+<text x="56" y="330" class="body">Rules, modes and deterministic state</text>
+<text x="56" y="359" class="body">Ladybug · InsectGroup · Insect</text>
+<text x="56" y="384" class="body">Maze · Turnstile · Paths · Pursuit</text>
+<text x="56" y="413" class="body">Pickups · Nest · Vegetable · Letters</text>
+<text x="56" y="438" class="body">Score · Lives · timers · colors</text>
+<text x="56" y="481" class="small">Emit dirty hints and sound cues each tick.</text>
+<rect x="428" y="238" width="736" height="272" rx="10" fill="#edf7ef" stroke="#8db79a" class="box"/>
+<text x="448" y="266" class="label">PRESENTATION</text>
+<rect x="448" y="282" width="696" height="65" rx="10" fill="#dceee2" stroke="#8db79a" class="box"/>
+<text x="464" y="307" class="heading">Presentation</text>
+<path d="M909 282 V347" stroke="#8db79a"/>
+<text x="927" y="307" class="heading">AudioPresenter</text>
+<text x="927" y="333" class="small">Retain and select cues</text>
+<text x="464" y="333" class="small">Capture changes and cues · route screens · track accepted mode</text>
+<path d="M552 347 V381" class="arrow"/>
+<rect x="448" y="385" width="212" height="72" rx="10" fill="#fff" stroke="#a7c5b0" class="box"/>
+<text x="464" y="411" class="heading">Screen presenters</text>
+<text x="464" y="438" class="small">prepare inputs and submit</text>
+<rect x="690" y="385" width="212" height="72" rx="10" fill="#fff" stroke="#a7c5b0" class="box"/>
+<text x="706" y="411" class="heading">Views</text>
+<text x="706" y="438" class="small">own inputs and compose</text>
+<rect x="932" y="385" width="212" height="72" rx="10" fill="#fff" stroke="#a7c5b0" class="box"/>
+<text x="948" y="411" class="heading">Renderers</text>
+<text x="948" y="438" class="small">draw and cache fields</text>
+<path d="M660 421 H687" class="arrow"/>
+<path d="M902 421 H929" class="arrow"/>
+<path d="M380 462 H410 V421 H445" class="data"/>
+<text x="264" y="458" class="small">read-only state</text>
+<text x="448" y="488" class="small">FrameSchedule sets live deadlines.</text>
+<text x="452" y="539" class="small">submit frames</text>
+<text x="1109" y="548" class="small">sound</text>
+<text x="826" y="548" class="small">draw from prepared inputs</text>
+<rect x="36" y="576" width="1128" height="424" rx="10" fill="#f5f7fa" stroke="#a8b3c2" class="box"/>
+<text x="56" y="603" class="label">KERNEL</text>
+<rect x="56" y="618" width="1088" height="58" rx="10" fill="#e7ecf3" stroke="#a8b3c2" class="box"/>
+<text x="76" y="642" class="heading">Public drivers</text>
+<text x="76" y="663" class="small">GraphicsDriver · SoundDriver · InputDriver · RandomDriver</text>
+<path d="M552 457 V470 H437 V548 H552 V615" class="arrow"/>
+<path d="M1038 347 V365 H1154 V525 H1100 V615" class="arrow"/>
+<path d="M796 457 V615" class="arrow"/>
+<path d="M1038 457 V615" class="arrow"/>
+<rect x="56" y="702" width="332" height="129" rx="10" fill="#fff" stroke="#b0bac7" class="box"/>
+<text x="74" y="730" class="heading">Drawing and scenes</text>
+<text x="74" y="757" class="small">Tile / Glyph / Text / SoftSprite drivers</text>
+<text x="74" y="782" class="small">SceneLoader · ColorDriver</text>
+<text x="74" y="807" class="small">Compose cells and stage bounded writes.</text>
+<rect x="410" y="702" width="330" height="129" rx="10" fill="#fff" stroke="#b0bac7" class="box"/>
+<text x="428" y="730" class="heading">FrameDriver</text>
+<text x="428" y="757" class="small">Admit work and seal transfers.</text>
+<text x="428" y="782" class="small">Schedule overlay planning before composition.</text>
+<text x="428" y="807" class="small">Drain queues and publish due work.</text>
+<rect x="762" y="702" width="382" height="129" rx="10" fill="#fff" stroke="#b0bac7" class="box"/>
+<text x="780" y="730" class="heading">Players and raster</text>
+<text x="780" y="757" class="small">PlayerGraphicsDriver stages pixels and plans masks.</text>
+<text x="780" y="782" class="small">PlayerRasterDriver encodes inactive rows.</text>
+<text x="780" y="807" class="small">RasterEngine dispatches interrupts.</text>
+<text x="56" y="694" class="small">Foreground prepares and submits. Presenters acknowledge accepted work. VBI publishes it when due.</text>
+<rect x="56" y="881" width="1088" height="94" rx="10" fill="#fff3dd" stroke="#c7a063" class="box"/>
+<text x="76" y="908" class="heading">VBIService · VBlank clock and publication</text>
+<text x="76" y="936" class="body">Advance clock → FrameDriver.commit() → SoundDriver.commit() → InputDriver.latch()</text>
+<text x="76" y="960" class="small">Player swaps banks and updates PF3. Playfield applies transfers and writes masks to both banks. Coordinated frames reserve both paths.</text>
+<path d="M222 831 V878" class="arrow"/>
+<path d="M574 831 V878" class="arrow"/>
+<path d="M952 831 V878" class="arrow"/>
+<path d="M600 1000 V1041" class="arrow"/>
+<rect x="36" y="1045" width="1128" height="70" rx="10" fill="#f2f0fa" stroke="#b5accb" class="box"/>
+<text x="56" y="1072" class="label">ATARI HARDWARE</text>
+<text x="56" y="1098" class="body">ANTIC display lists and DMA   ·   GTIA colors and PMGs   ·   POKEY audio and randomness   ·   PIA joystick input</text>
+<text x="36" y="1146" class="small">StartupPatchDriver selects the PAL palette at startup. Core uses the same movement increments on both standards.</text>
+<text x="36" y="1170" class="small">Solid arrows show control and data flow. Dashed blue shows read-only access to Core state.</text>
+</svg>

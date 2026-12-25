@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="702" viewBox="0 0 1200 702" role="img" aria-labelledby="title description">
+<title id="title">Lady Bug · graphics pipeline</title>
+<desc id="description">The Playfield path draws the maze and insects and updates color masks in both player banks. The Player path prepares the ladybug in the inactive bank and pairs it with a raster program. During vertical blank each path can publish independently. ANTIC reads the display data and GTIA combines the playfield with the hardware players.</desc>
+<style>
+text { font-family: Helvetica, Arial, sans-serif; fill: #243247; }
+.title { font-size: 26px; font-weight: 700; }
+.heading { font-size: 18px; font-weight: 700; }
+.label { font-size: 13px; font-weight: 700; letter-spacing: 1.4px; }
+.body { font-size: 16px; }
+.small { font-size: 14px; fill: #536176; }
+.box { stroke-width: 1.4; }
+.arrow { fill: none; stroke: #66758b; stroke-width: 1.8; marker-end: url(#arrow); }
+.data { fill: none; stroke: #3a75b6; stroke-width: 1.8; stroke-dasharray: 5 4; marker-end: url(#data); }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#66758b"/></marker>
+<marker id="data" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#3a75b6"/></marker>
+</defs>
+<rect width="1200" height="702" fill="#fff"/>
+<text x="36" y="43" class="title">Lady Bug · graphics pipeline</text>
+<text x="36" y="69" class="small">Live Play and Demo · two independent updates feed the same display</text>
+<rect x="36" y="94" width="548" height="230" rx="10" fill="#edf7ef" stroke="#8db79a" class="box"/>
+<text x="56" y="122" class="label">PLAYFIELD · MAZE AND INSECTS</text>
+<rect x="56" y="140" width="508" height="74" rx="10" fill="#fff" stroke="#8db79a" class="box"/>
+<text x="74" y="169" class="heading">Character graphics</text>
+<text x="74" y="195" class="body">Draw insects over the latest maze tiles.</text>
+<rect x="56" y="230" width="508" height="74" rx="10" fill="#fff" stroke="#8db79a" class="box"/>
+<text x="74" y="259" class="heading">Color masks</text>
+<text x="74" y="285" class="body">Assign available players P2 and P3 to insect colors.</text>
+<path d="M310 324 V362" class="arrow"/>
+<rect x="616" y="94" width="548" height="230" rx="10" fill="#edf2fc" stroke="#94add4" class="box"/>
+<text x="636" y="122" class="label">PLAYER · LADYBUG</text>
+<rect x="636" y="140" width="508" height="74" rx="10" fill="#fff" stroke="#94add4" class="box"/>
+<text x="654" y="169" class="heading">Player pixels</text>
+<text x="654" y="195" class="body">Stage the ladybug in the inactive player bank.</text>
+<rect x="636" y="230" width="508" height="74" rx="10" fill="#fff" stroke="#94add4" class="box"/>
+<text x="654" y="259" class="heading">Raster program</text>
+<text x="654" y="285" class="body">Prepare positions and colors for each screen band.</text>
+<path d="M890 324 V362" class="arrow"/>
+<rect x="36" y="366" width="1128" height="144" rx="10" fill="#fff3dd" stroke="#c7a063" class="box"/>
+<text x="56" y="395" class="label">VERTICAL BLANK · PUBLISH EACH UPDATE WHEN DUE</text>
+<path d="M600 411 V491" stroke="#c7a063" stroke-width="1.4"/>
+<text x="56" y="431" class="heading">Apply the board changes</text>
+<text x="56" y="459" class="body">Update the affected cells and write insect masks to</text>
+<text x="56" y="482" class="body">both player banks so the next swap preserves their colors.</text>
+<text x="636" y="431" class="heading">Switch the player and raster banks together</text>
+<text x="636" y="459" class="body">Show the new pose with its matching position and color,</text>
+<text x="636" y="482" class="body">even when the board stays the same.</text>
+<path d="M310 510 V555" class="arrow"/>
+<path d="M890 510 V555" class="arrow"/>
+<rect x="36" y="559" width="1128" height="122" rx="10" fill="#f2f0fa" stroke="#b5accb" class="box"/>
+<text x="56" y="587" class="label">ATARI DISPLAY · ONE SCANLINE AT A TIME</text>
+<text x="56" y="619" class="heading">ANTIC</text>
+<text x="56" y="645" class="body">Reads the display list, screen data and player pixels.</text>
+<path d="M516 628 H613" class="arrow"/>
+<text x="636" y="619" class="heading">GTIA</text>
+<text x="636" y="645" class="body">Combines the playfield and players using the current colors.</text>
+</svg>

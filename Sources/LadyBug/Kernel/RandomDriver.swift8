@@ -1,0 +1,18 @@
+//
+// RandomDriver.swift8
+// LadyBug
+//
+// Hardware randomness for presentation effects.
+//
+// Ownership: read-only access to POKEY RANDOM.
+// Dependencies: POKEY initialization by InputDriver.
+//
+
+struct RandomDriver {
+    @volatile @address(0xd20a) private static var randomByte: UInt8
+
+    // Sample a random byte without affecting Core's random sequence.
+    @inline static func sample() -> UInt8 {
+        return randomByte
+    }
+}

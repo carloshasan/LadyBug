@@ -1,0 +1,117 @@
+//
+// Paths.swift8
+// LadyBug
+//
+// Paths builds the maze direction map used for pursuit.
+//
+// Ownership: double-buffered maps, build queue and progress.
+// Dependencies: Maze, Dir and World.
+//
+
+struct Paths {
+    // Maximum cells expanded per simulation tick.
+    private static let BUILD_CELLS: UInt8 = 8
+    private static let MAPS_SIZE: UInt8 = 2 * Maze.CELLS
+    // Visit neighbors in arcade order to break ties between equal-length routes.
+    private static let NEIGHBOURS: [Dir] = [Dir.LEFT, Dir.UP, Dir.RIGHT, Dir.DOWN]
+    private static let NEIGHBOURS_SIZE: UInt8 = 4
+
+    // Pursuit uses the last complete map while the next one builds.
+    private var maps: [Dir x MAPS_SIZE]
+    private var queue: [UInt8 x Maze.CELLS]
+
+    private var live: UInt8
+    private var head: UInt8
+    private var tail: UInt8
+    private var from: UInt8
+    private var stale: Bool
+    private var building: Bool
+
+    func reset() {
+        for j in 0..<MAPS_SIZE {
+            self.maps[j] = Dir.NONE
+        }
+        self.live = 0
+        self.head = 0
+        self.tail = 0
+        self.from = 0
+        self.stale = true
+        self.building = false
+    }
+
+    // A gate turn changes routes even if Ladybug stays in the same cell.
+    func flipTurnstile(k: UInt8) {
+        World.maze.flipTurnstile(k: k)
+        self.stale = true
+    }
+
+    // A new target starts a fresh map without checking whether the old one is stale.
+    func step(cx: UInt8, cy: UInt8) {
+        let cell: UInt8 = Maze.cellIndex(cx: cx, cy: cy)
+        if self.building {
+            self.expand()
+        } else if cell != self.from {
+            self.start(cell: cell)
+        } else if self.stale {
+            self.start(cell: cell)
+        }
+    }
+
+    @inline func stepToward(cell: UInt8) -> Dir {
+        var at: UInt8 = cell
+        if self.live != 0 {
+            at += Maze.CELLS
+        }
+        return self.maps[at]
+    }
+
+    private func start(cell: UInt8) {
+        var base: UInt8 = Maze.CELLS
+        if self.live != 0 {
+            base = 0
+        }
+        for j in base..<base + Maze.CELLS {
+            self.maps[j] = Dir.NONE
+        }
+        self.queue[0] = cell
+        self.head = 0
+        self.tail = 1
+        self.from = cell
+        self.stale = false
+        self.building = true
+    }
+
+    @inline private func visit(cell: UInt8, base: UInt8, d: Dir) {
+        let m: UInt8 = cell + Maze.DIR_STEP[UInt8(d)]
+        let at: UInt8 = base + m
+        if self.maps[at] == Dir.NONE && m != self.from {
+            self.maps[at] = Dir.opposite(d: d)
+            self.queue[self.tail] = m
+            self.tail += 1
+        }
+    }
+
+    private func expand() {
+        var base: UInt8 = Maze.CELLS
+        if self.live != 0 {
+            base = 0
+        }
+        for i in 0..<BUILD_CELLS {
+            if self.head == self.tail {
+                break
+            }
+            let cell: UInt8 = self.queue[self.head]
+            self.head += 1
+            let ways: UInt8 = World.maze.openWays(cell: cell)
+            @unroll for k in 0..<NEIGHBOURS_SIZE {
+                if ways & Maze.DIR_BIT[UInt8(NEIGHBOURS[k])] != 0 {
+                    self.visit(cell: cell, base: base, d: NEIGHBOURS[k])
+                }
+            }
+        }
+        if self.head == self.tail {
+            self.live ^= 1
+            self.building = false
+        }
+    }
+}

@@ -1,0 +1,107 @@
+//
+// InsectGroup.swift8
+// LadyBug
+//
+// InsectGroup coordinates insect timing and movement.
+//
+// Ownership: time alive and shared subpixel movement.
+// Dependencies: World insects and level settings.
+//
+
+struct InsectGroup {
+    private static let SPEED_STEPS: UInt8 = 16
+    // Both NTSC and PAL use 60 simulation ticks per arcade second.
+    private static let FRAMES_PER_SECOND: UInt8 = 60
+    // Cap insect age at the arcade limit.
+    private static let SECONDS_MAX: UInt8 = 240
+    private static let SECONDS_PER_STEP_SHIFT: UInt8 = 4
+
+    // Base speed is 80% of Ladybug's. Tier multipliers are 1.0x, 1.2x, 1.5x and 1.8x.
+    // Shared increments in 1/256 pixel units per tick.
+    private static let SPEEDS: [UInt8 x SPEED_STEPS] = [
+        136, 136, 136, 136, 136, 136, 160, 160, 160, 160, 160, 160, 208, 208, 208, 248
+    ]
+
+    var aliveFrames: UInt8
+    private var aliveSeconds: UInt8
+    private var fraction: UInt8
+
+    func reset() {
+        self.aliveFrames = 0
+        self.aliveSeconds = 0
+        self.fraction = 0
+    }
+
+    func stepAlive() -> Bool {
+        self.aliveFrames += 1
+        if self.aliveFrames != FRAMES_PER_SECOND {
+            return false
+        }
+        self.aliveFrames = 0
+        if self.aliveSeconds < SECONDS_MAX {
+            self.aliveSeconds += 1
+        }
+        return true
+    }
+
+    // Both axes share one fraction. Each tick advances at most one pixel.
+    func advance() -> Bool {
+        let total: UInt16 = UInt16(self.fraction) + SPEEDS[self.speedStep()]
+        self.fraction = UInt8(total)
+        return total >= 256
+    }
+
+    func vanishAll() {
+        @unroll for k in 0..<Insect.COUNT {
+            World.insects[k].vanish()
+        }
+    }
+
+    func freezeActive(frames: UInt16) {
+        for k in 0..<Insect.COUNT {
+            if World.insects[k].isActive() {
+                World.insects[k].freeze(frames: frames)
+            }
+        }
+    }
+
+    func waitNext(cx: UInt8, cy: UInt8) {
+        for k in 0..<Insect.COUNT {
+            if World.insects[k].isFree() {
+                World.insects[k].wait(cx: cx, cy: cy, species: World.levelConfig.speciesOf(k: k))
+                return
+            }
+        }
+    }
+
+    func releaseWaiting() -> Bool {
+        for k in 0..<Insect.COUNT {
+            if World.insects[k].isWaiting() {
+                World.insects[k].release()
+                return true
+            }
+        }
+        return false
+    }
+
+    @inline func secondsAlive() -> UInt8 {
+        return self.aliveSeconds
+    }
+
+    func hasWaiting() -> Bool {
+        @unroll for k in 0..<Insect.COUNT {
+            if World.insects[k].isWaiting() {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func speedStep() -> UInt8 {
+        let step: UInt8 = World.levelConfig.insectSpeedStep + (self.aliveSeconds >> SECONDS_PER_STEP_SHIFT)
+        if step >= SPEED_STEPS {
+            return SPEED_STEPS - 1
+        }
+        return step
+    }
+}

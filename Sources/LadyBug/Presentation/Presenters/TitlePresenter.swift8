@@ -1,0 +1,41 @@
+//
+// TitlePresenter.swift8
+// LadyBug
+//
+// TitlePresenter builds the title frame from Core state and the optional Easter egg.
+//
+// Ownership: title entry and frame preparation.
+// Dependencies: World, FrameSchedule, title views and presenters, AudioPresenter and GraphicsDriver.
+//
+
+struct TitlePresenter {
+    // Startup calls enter directly. Only later visits can show the Easter egg.
+    @inline static func enter() {
+        TitleView.enter()
+        AudioPresenter.enterTitle()
+    }
+
+    static func submit(entering: Bool) -> Bool {
+        // Check frame availability before selecting the Easter egg.
+        let interval: UInt8 = entering ? 0 : EasterEggPresenter.minimumRefreshes
+        guard FrameSchedule.canPrepareFrame(clock: UInt8(World.game.clock), minimumRefreshes: interval) else { return false }
+        if entering {
+            enter()
+            EasterEggPresenter.enter()
+        }
+        GraphicsDriver.beginFrame()
+        AudioPresenter.submitTitleSilence()
+        prepareFrame()
+        EasterEggPresenter.submitMusicIfPending()
+        EasterEggPresenter.prepare()
+        guard GraphicsDriver.submitFrame(minimumRefreshes: EasterEggPresenter.minimumRefreshes) else { return false }
+        if entering { BoardChangesPresenter.clearChanges() }
+        return true
+    }
+
+    private static func prepareFrame() {
+        TitleView.data.clock = UInt8(World.game.clock)
+        InsectsPresenter.prepare()
+        TitleView.prepare()
+    }
+}

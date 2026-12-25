@@ -1,0 +1,138 @@
+//
+// InstructionScreen.swift8
+// LadyBug
+//
+// InstructionScreen guides Ladybug through the pickup demonstration.
+//
+// Ownership: walk timing, lane progress, pauses and sound cues.
+// Dependencies: World actors, pickups and color cycle.
+//
+
+// Time each pickup to the middle of its target color.
+struct InstructionScreen {
+    static let ROWS: [UInt8] = [2, 4, 6]
+    private static let ROWS_SIZE: UInt8 = 3
+    // Stop at the reward icon.
+    static let END_COLUMN: UInt8 = 9
+    // Target color for each lane.
+    private static let WANT_COLOR: [Color] = [Color.YELLOW, Color.RED, Color.BLUE]
+    // One pixel per instruction picture.
+    static let STEP_FRAMES: UInt8 = 2
+    // The three lanes show EXTRA, SPECIAL, then hearts and a skull.
+    private static let PICKUPS: [[Pickup]] = [
+        [
+            Pickup.NONE, Pickup.NONE, Pickup.LETTER_E, Pickup.LETTER_X, Pickup.LETTER_T, Pickup.LETTER_R,
+            Pickup.LETTER_A, Pickup.NONE, Pickup.NONE, Pickup.NONE, Pickup.NONE
+        ],
+        [
+            Pickup.NONE, Pickup.NONE, Pickup.LETTER_S, Pickup.LETTER_P, Pickup.LETTER_E, Pickup.LETTER_C,
+            Pickup.LETTER_I, Pickup.LETTER_A, Pickup.LETTER_L, Pickup.NONE, Pickup.NONE
+        ],
+        [
+            Pickup.NONE, Pickup.NONE, Pickup.HEART, Pickup.NONE, Pickup.HEART, Pickup.NONE,
+            Pickup.HEART, Pickup.NONE, Pickup.NONE, Pickup.SKULL, Pickup.NONE
+        ]
+    ]
+
+    var row: UInt8
+    var cues: UInt16
+    private var walking: Bool
+    private var walkFraction: UInt8
+    private var pauseFrames: UInt8
+
+    func start() {
+        World.pickups.clear()
+        for lane in 0..<ROWS_SIZE {
+            for cx in 0..<Maze.COLUMNS {
+                if PICKUPS[lane][cx] != Pickup.NONE {
+                    World.pickups.put(cx: cx, cy: ROWS[lane], pickup: PICKUPS[lane][cx])
+                }
+            }
+        }
+        World.insectGroup.vanishAll()
+        World.colorCycle.reset(fast: true)
+        self.row = 0
+        self.pauseFrames = 0
+        self.placeLadybug()
+    }
+
+    func step(clock: UInt16) {
+        self.cues = 0
+        World.colorCycle.step()
+        if self.pauseFrames != 0 {
+            self.pauseFrames -= 1
+            self.restLegs(clock: clock)
+            return
+        }
+        if !World.ladybug.isAlive() {
+            World.ladybug.animateDeath()
+            return
+        }
+        let cy: UInt8 = ROWS[self.row]
+        if !self.walking && self.canSetOff(cy: cy) {
+            self.walking = true
+            self.walkFraction = STEP_FRAMES - 1
+        }
+        if !self.walking {
+            self.restLegs(clock: clock)
+            return
+        }
+        self.walkFraction += 1
+        if self.walkFraction < STEP_FRAMES { return }
+        self.walkFraction = 0
+        World.ladybug.body.step(d: Dir.RIGHT)
+        if Maze.OFF_X[World.ladybug.body.x] != 0 { return }
+        let cx: UInt8 = World.ladybug.body.cx()
+        let pickup: Pickup = World.pickups.take(cx: cx, cy: cy)
+        if pickup != Pickup.NONE {
+            self.walking = false
+            if pickup == Pickup.SKULL {
+                World.ladybug.die()
+                self.cues |= Sfx.DEATH
+                return
+            }
+            let color: Color = World.colorCycle.color()
+            if pickup == Pickup.HEART {
+                if World.score.heart(color: color) {
+                    self.cues |= Sfx.MULTIPLIER
+                }
+            } else {
+                World.letters.light(letter: Pickup.letterIndex(pickup: pickup), color: color)
+                self.cues |= Sfx.LETTER
+            }
+            self.pauseFrames = Pickup.DISC_PAUSE_FRAMES
+        }
+        if cx == END_COLUMN && self.row < ROWS_SIZE - 1 {
+            self.row += 1
+            self.placeLadybug()
+        }
+    }
+
+    private func canSetOff(cy: UInt8) -> Bool {
+        let cx: UInt8 = World.ladybug.body.cx()
+        var target: UInt8 = cx + 1
+        while target < Maze.COLUMNS && World.pickups.at(cx: target, cy: cy) == Pickup.NONE {
+            target += 1
+        }
+        if target == Maze.COLUMNS || World.pickups.at(cx: target, cy: cy) == Pickup.SKULL {
+            return true
+        }
+        // The first pixel moves immediately, so only the remaining steps need time.
+        let frames: UInt8 = (Maze.CENTRE_X[target] - World.ladybug.body.x - 1) * STEP_FRAMES
+        return World.colorCycle.isMiddleIn(frames: frames, color: WANT_COLOR[self.row])
+    }
+
+    private func placeLadybug() {
+        World.ladybug.reset()
+        World.ladybug.body.place(cx: 0, cy: ROWS[self.row])
+        World.ladybug.body.face(d: Dir.RIGHT)
+        self.walking = false
+    }
+
+    // Match walking cadence while waiting for a color or after a pickup.
+    private func restLegs(clock: UInt16) {
+        if (UInt8(clock) & 1) == 0 {
+            World.ladybug.body.animate()
+        }
+    }
+}

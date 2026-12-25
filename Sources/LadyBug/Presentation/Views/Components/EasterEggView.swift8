@@ -1,0 +1,43 @@
+//
+// EasterEggView.swift8
+// LadyBug
+//
+// Animate the Easter egg across the title screen.
+//
+// Ownership: horizontal position and walking animation.
+// Dependencies: GraphicsDriver.
+//
+
+struct EasterEggView {
+    private static let START_X: UInt8 = 126
+    private static let STEP_PIXELS: UInt8 = 2
+    private static let STEP_REFRESHES: UInt8 = 7
+    private static let STRIDE_REFRESHES: UInt8 = 3 * STEP_REFRESHES + 1
+
+    // START_X is divisible by STEP_PIXELS, so the walk reaches zero without underflow.
+    private static var position: UInt8
+    private static var cycle: UInt8
+
+    // Reset the walk during dark title entry and return its frame interval in refreshes.
+    static func enter() -> UInt8 {
+        position = START_X
+        cycle = 0
+        return GraphicsDriver.loadEasterEgg()
+    }
+
+    // Each of the three poses lasts one step. The final pose takes an
+    // extra refresh, stretching the six-pixel stride over 22 refreshes.
+    static func prepare(refreshes: UInt8) {
+        GraphicsDriver.drawEasterEgg(x: position, pose: cycle < STEP_REFRESHES ? 0 :
+            cycle < 2 * STEP_REFRESHES ? 1 : 2)
+        cycle += refreshes
+        if cycle >= STRIDE_REFRESHES {
+            cycle -= STRIDE_REFRESHES
+        } else if cycle >= 2 * STEP_REFRESHES {
+            if cycle - refreshes >= 2 * STEP_REFRESHES { return }
+        } else if cycle < STEP_REFRESHES || cycle - refreshes >= STEP_REFRESHES {
+            return
+        }
+        if position != 0 { position -= STEP_PIXELS }
+    }
+}

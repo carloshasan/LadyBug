@@ -1,0 +1,63 @@
+//
+// LadybugPresenter.swift8
+// LadyBug
+//
+// Prepare the ladybug and submit changed poses during live play.
+//
+// Ownership: Player pose, sample clock and retry after rejection.
+// Dependencies: Core, FrameSchedule, LadybugView, PlayView and GraphicsDriver.
+//
+
+struct LadybugPresenter {
+    // During live play, only this presenter writes LadybugView.data.
+    // Reuse it to compare the next pose with the last submitted one.
+    private static var poseAccepted: Bool
+    private static var queuedSample: UInt8
+
+    // The coordinated entry picture is already visible.
+    @inline static func beginPlay(sample: UInt8) {
+        LadybugView.data.multiplier = World.score.multiplier
+        queuedSample = sample
+        poseAccepted = true
+    }
+
+    @inline static func prepare(color: Color) {
+        LadybugView.data.color = color
+        LadybugView.data.x = World.ladybug.body.x
+        LadybugView.data.y = World.ladybug.body.y
+        LadybugView.data.alive = World.ladybug.isAlive()
+        LadybugView.data.popup = LadybugView.data.alive && World.board.pauseFrames != 0
+        if LadybugView.data.alive {
+            LadybugView.data.phase = UInt16(World.ladybug.body.anim)
+        } else {
+            LadybugView.data.phase = World.ladybug.deathAnim
+            LadybugView.data.ghostX = World.ladybug.ghostOffsetX()
+            LadybugView.data.ghostY = World.ladybug.ghostOffsetY()
+        }
+        LadybugView.data.direction = World.ladybug.body.dir
+    }
+
+    static func submitPlayerFrame(sample: UInt8) {
+        // Keep the multiplier used for scoring throughout the pause, even across missed samples.
+        if World.board.pauseFrames == 0 { LadybugView.data.multiplier = World.score.multiplier }
+        if GraphicsDriver.hasPendingPlayerFrame() { return }
+        let color: Color = World.colorCycle.color()
+        if poseAccepted && matchesPose(color: color) { return }
+        // The sample tick determines the deadline even during catch-up.
+        guard GraphicsDriver.beginPlayerFrame(due: FrameSchedule.playerDeadline(sample: sample)) else { return }
+        prepare(color: color)
+        PlayView.prepareLadybug()
+        // Record the sample before submission because VBI can display the pose immediately.
+        queuedSample = sample
+        poseAccepted = GraphicsDriver.submitPlayerFrame()
+    }
+
+    // Death uses coordinated frames. Live poses show either a walk or a score popup.
+    @inline private static func matchesPose(color: Color) -> Bool {
+        if LadybugView.data.x != World.ladybug.body.x || LadybugView.data.y != World.ladybug.body.y
+            || LadybugView.data.color != color { return false }
+        if World.board.pauseFrames != 0 { return LadybugView.data.popup }
+        return !LadybugView.data.popup && LadybugView.data.direction == World.ladybug.body.dir
+            && LadybugView.data.phase == UInt16(World.ladybug.body.anim)
+    }
+}

@@ -1,0 +1,30 @@
+//
+// CardPresenter.swift8
+// LadyBug
+//
+// Prepare the level card on entry.
+//
+// Ownership: level card data and drawing order.
+// Dependencies: Core, FrameSchedule, board and frame presenters, CardView and GraphicsDriver.
+//
+
+struct CardPresenter {
+    @inline static func submit(entering: Bool) -> Bool {
+        if !entering { return false }
+        let interval: UInt8 = 0
+        guard FrameSchedule.canPrepareFrame(clock: UInt8(World.game.clock), minimumRefreshes: interval) else { return false }
+        prepareInputs()
+        CardView.enter()
+        guard GraphicsDriver.submitFrame(minimumRefreshes: interval) else { return false }
+        BoardChangesPresenter.clearChanges()
+        return true
+    }
+
+    private static func prepareInputs() {
+        FramePresenter.enter()
+        FramePresenter.prepare()
+        CardView.data.kind = World.levelConfig.vegetableKind
+        CardView.data.skulls = World.levelConfig.skulls
+        for index in 0..<CardView.Layout.LETTERS { CardView.data.letters[index] = World.pickups.dealt[index] }
+    }
+}

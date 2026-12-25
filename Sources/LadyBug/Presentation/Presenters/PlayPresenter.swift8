@@ -1,0 +1,131 @@
+//
+// PlayPresenter.swift8
+// LadyBug
+//
+// PlayPresenter coordinates entry and updates for the board screens.
+//
+// Ownership: board updates, live frame timing and Playfield acknowledgment.
+// Dependencies: Core, FrameSchedule, board presenters and views, PickupAssets and GraphicsDriver.
+//
+
+struct PlayPresenter {
+    // Play and Demo share the live paths after their coordinated entry picture.
+    @inline static func isLiveMode() -> Bool {
+        return World.game.mode == Game.Mode.PLAY || World.game.mode == Game.Mode.DEMO
+    }
+
+    static func submit(entering: Bool) -> Bool {
+        if isLiveMode() && !entering {
+            return submitPlayfieldFrame()
+        }
+        return submitBoard(entering: entering)
+    }
+
+    // Start Player and Playfield timing from the first visible frame.
+    @inline static func beginPlay() {
+        let now: UInt8 = GraphicsDriver.vblankClock()
+        FrameSchedule.startPlayfield(now: now)
+        LadybugPresenter.beginPlay(sample: now)
+        submitPlayfieldFrame()
+    }
+
+    // Demo and Play entry share the same minimum spacing.
+    private static func submitBoard(entering: Bool) -> Bool {
+        let loadsBoard: Bool = isLiveMode()
+        var interval: UInt8 = loadsBoard ? FrameSchedule.MINIMUM_FRAME_REFRESHES : 0
+        if World.game.mode == Game.Mode.FANFARE { interval = 2 }
+        // The banner can take three NTSC refreshes. Four divides its 16-tick blink evenly.
+        if World.game.mode == Game.Mode.OVER { interval = 4 }
+        guard FrameSchedule.canPrepareFrame(clock: UInt8(World.game.clock), minimumRefreshes: interval) else { return false }
+        if World.game.mode == Game.Mode.OVER {
+            prepareGameOver(entering: entering)
+        } else if World.game.mode == Game.Mode.FANFARE {
+            prepareFanfareFrame()
+        } else {
+            prepareFrame(enteringScene: entering && loadsBoard)
+        }
+        guard GraphicsDriver.submitFrame(minimumRefreshes: interval) else { return false }
+        if World.game.mode == Game.Mode.OVER {
+            if entering { BoardChangesPresenter.clearChanges() }
+            GameOverView.acknowledge(phase: GameOverView.blinkPhase(clock: UInt8(World.game.clock)))
+        } else {
+            acknowledgePlayfield()
+        }
+        return true
+    }
+
+    // Refresh the board status on entry and draw the blinking banner.
+    @inline private static func prepareGameOver(entering: Bool) {
+        if entering {
+            FramePresenter.enter()
+            FramePresenter.prepare()
+        }
+        GraphicsDriver.beginFrame()
+        GameOverView.prepare(entered: entering, phase: GameOverView.blinkPhase(clock: UInt8(World.game.clock)))
+    }
+
+    // Prepare the full board. On scene entry, open its first frame.
+    private static func prepareFrame(enteringScene: Bool) {
+        if enteringScene {
+            BoardChangesPresenter.clearChanges()
+            FramePresenter.enter()
+            // Include hidden insects when preparing species on entry.
+            InsectsPresenter.prepareSpecies()
+        }
+        prepareCompleteInputs()
+        if enteringScene {
+            PlayView.enter(kind: World.levelConfig.vegetableKind)
+        } else {
+            GraphicsDriver.beginFrame()
+            PlayView.prepareCompleteFrame()
+        }
+    }
+
+    @inline private static func prepareFanfareFrame() {
+        prepareCompleteInputs()
+        GraphicsDriver.beginFrame()
+        PlayView.prepareFanfareFrame(phase: UInt8(World.game.clock), word: World.game.fanfareWord)
+    }
+
+    @inline private static func preparePlayfield() {
+        let nestDecalID: UInt8 = World.vegetable.shown
+            ? PickupAssets.vegetableID(kind: World.levelConfig.vegetableKind) : UInt8(Pickup.NONE)
+        if nestDecalID != PlayView.data.nestDecalID {
+            PlayView.data.nestDecalID = nestDecalID
+            BoardChangesPresenter.markCell(column: Nest.CX, row: Nest.CY)
+        }
+        BoardChangesPresenter.prepareChange()
+        FramePresenter.prepare()
+        PlayView.data.timebarProgress = World.timeBar.ticks + (World.timeBar.lap != 0 ? TimeBar.FULL_TICKS : 0)
+        InsectsPresenter.prepare()
+    }
+
+    // Acknowledge board and time bar changes only after frame acceptance.
+    @inline private static func acknowledgePlayfield() {
+        BoardChangesPresenter.acknowledgeChange()
+        TimeBarRenderer.acknowledge(progress: PlayView.data.timebarProgress)
+    }
+
+    // Capture adjacent gates together, even when only one change can be drawn.
+    private static func prepareOrientations() {
+        for index in 0..<Turnstile.COUNT {
+            PlayView.data.orientations[index] = World.turnstiles[index].orientation
+        }
+    }
+
+    private static func prepareCompleteInputs() {
+        preparePlayfield()
+        prepareOrientations()
+        LadybugPresenter.prepare(color: World.colorCycle.color())
+    }
+
+    private static func submitPlayfieldFrame() -> Bool {
+        guard FrameSchedule.beginPlayfield(now: GraphicsDriver.vblankClock()) else { return false }
+        preparePlayfield()
+        if PlayView.data.changedTurnstile != 255 { prepareOrientations() }
+        PlayView.preparePlayfield()
+        guard GraphicsDriver.submitPlayfieldFrame() else { return false }
+        acknowledgePlayfield()
+        return true
+    }
+}

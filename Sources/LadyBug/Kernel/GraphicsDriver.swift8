@@ -1,0 +1,235 @@
+//
+// GraphicsDriver.swift8
+// LadyBug
+//
+// GraphicsDriver exposes drawing, scene loading and frame timing to Presentation.
+//
+// Ownership: public graphics boundary; internal drivers own buffers and hardware work.
+// Dependencies: internal startup, drawing, scene and frame implementations.
+//
+
+struct GraphicsDriver {
+    // Scene artwork and layouts
+    enum Scene: UInt8 {
+        case TITLE = 0
+        case BOARD = 1
+        case CARD = 2
+        case INSTRUCTION = 3
+        case TITLE_CREDIT = 4
+        case EXTRA = 5
+        case SPECIAL = 6
+    }
+
+    // Palette colors
+    enum Color: UInt8 {
+        case BLACK = 0
+        case GRAY = 1
+        case WHITE = 2
+        case RED = 3
+        case YELLOW = 4
+        case BLUE = 5
+        case PURPLE = 6
+        case GREEN = 7
+        case LIGHT_BLUE = 8
+        case DARK_BLUE = 9
+        case EMERALD = 10
+        case YELLOW_GREEN = 11
+        case DARK_PURPLE = 12
+        case GOLD = 13
+        case LIGHT_GOLD = 14
+        case MAGENTA = 15
+        case PALE_GREEN = 16
+        case INSECT_BEETLE = 17
+        case INSECT_ANT = 18
+        case INSECT_PRAYING_MANTIS = 19
+        case INSECT_DUNG_BEETLE = 20
+        case INSECT_RHINO_BEETLE = 21
+        case INSECT_BEE = 22
+        case INSECT_COCOON = 23
+        case INSECT_CATERPILLAR = 24
+        case COUNT = 25
+    }
+
+    // Color registers available to setColor.
+    enum ColorRegister: UInt8 {
+        case PF0 = 22
+        case PF1 = 23
+        case PF2 = 24
+        case PF3 = 25
+        case BACKGROUND = 26
+    }
+
+    // Text and glyph ink
+    struct Ink {
+        static let PF0: UInt8 = 1
+        static let PF1: UInt8 = 2
+        static let PF2: UInt8 = 3
+    // Combine with PF2 to draw glyphs in PF3.
+        static let GLYPH_PF3: UInt8 = 4
+    }
+
+    // Initialize graphics before loading the first scene.
+    @inline static func initialize() {
+        StartupPatchDriver.initialize()
+        RasterEngine.initialize()
+        VBIService.reset()
+        SceneLoader.resetScene()
+    }
+
+    // Text and glyphs
+
+    // Compose a font character into the playfield.
+    @inline static func drawGlyph(character: UInt8, x: UInt8, line: UInt8, ink: UInt8) {
+        GlyphDriver.draw(character: character, x: x, line: line, ink: ink)
+    }
+
+    // Draw the two halves of a decal together.
+    @inline static func drawDecal(leftHalf: UInt8, rightHalf: UInt8, x: UInt8, line: UInt8) {
+        GlyphDriver.drawDecal(leftHalf: leftHalf, rightHalf: rightHalf, x: x, line: line)
+    }
+
+    // Draw a character in a bitmap text band.
+    @inline static func drawBitmapChar(character: UInt8, x: UInt8, line: UInt8, ink: UInt8) {
+        TextDriver.draw(character: character, x: x, line: line, ink: ink)
+    }
+
+    // Tiles
+
+    // Draw a repeated-row patch in the open frame.
+    @inline static func drawPatch(patch: UInt8) {
+        PatchDriver.draw(patch: patch)
+    }
+
+    // Live Board only. Draw one tile above a centered strip of five shared glyphs.
+    // Returns false without drawing if individual tile updates are required.
+    @inline static func tryDrawTileStrip(column: UInt8, row: UInt8, above: UInt8, left: UInt8, innerLeft: UInt8,
+        center: UInt8, innerRight: UInt8, right: UInt8) -> Bool {
+        return TileDriver.drawStrip(column: column, row: row, above: above, left: left, innerLeft: innerLeft,
+            center: center, innerRight: innerRight, right: right)
+    }
+
+    // Draw a tile with an optional decal half. Use 255 for no decal.
+    @inline static func drawTile(band: UInt8, column: UInt8, row: UInt8, code: UInt8, decalHalf: UInt8) {
+        TileDriver.draw(band: band, column: column, row: row, code: code, decalHalf: decalHalf)
+    }
+
+    // Colors
+
+    // Set a scene color for the open frame.
+    @inline static func setColor(part: UInt8, register: ColorRegister, color: Color) {
+        ColorDriver.set(part: part, register: UInt8(register), color: color)
+    }
+
+    // Player graphics
+
+    // Draw a player image in the open frame.
+    // On Board and Card layouts, keep P0/P1 clear of status scanlines 224–230.
+    @inline static func drawPlayerImage(image: UInt8, x: UInt8, line: UInt8) {
+        PlayerGraphicsDriver.submit(image: image, x: x, line: line)
+    }
+
+    // Load the Easter egg poses during dark Title entry and return the frame interval in refreshes.
+    @inline static func loadEasterEgg() -> UInt8 {
+        return EasterEggDriver.prepare()
+    }
+
+    // Draw a pose (0–2) in the open Title frame at an even pixel x from 0 to 126.
+    @inline static func drawEasterEgg(x: UInt8, pose: UInt8) {
+        EasterEggDriver.draw(column: x, pose: pose)
+    }
+
+    // Dark Board entry only. Reserve a 14-line vegetable image in P2/P3 before drawing actors.
+    @inline static func retainBoardImage(image: UInt8, x: UInt8) {
+        PlayerGraphicsDriver.submit(image: image, x: x, line: PlayerGraphicsDriver.RETAINED_LINE)
+        PlayerGraphicsDriver.retain()
+    }
+
+    // Update the retained image's visibility only when the Board content changes.
+    @inline static func setRetainedVisible(visible: Bool) {
+        PlayerGraphicsDriver.setRetainedVisible(visible: visible)
+    }
+
+    // Software sprites
+
+    // Prepare a species' animation poses on Board entry.
+    @inline static func prepareSprites(image: UInt8) {
+        SoftSpriteDriver.prepare(image: image)
+    }
+
+    // Draw at software pixel coordinates. The base sprite remains visible if the color overlay is unavailable.
+    @inline static func drawSprite(slot: UInt8, image: UInt8, x: UInt8, y: UInt8, overlay: Color) {
+        SoftSpriteDriver.submit(slot: slot, image: image, x: x, y: y, overlay: overlay)
+    }
+
+    // Scenes
+
+    // Return the base layout. TITLE_CREDIT uses TITLE, and EXTRA and SPECIAL use CARD.
+    @inline static func currentBaseScene() -> Scene {
+        return SceneLoader.baseScene
+    }
+
+    // Load a scene only when no frame is open or pending.
+    @inline static func loadScene(scene: Scene) {
+        SceneLoader.loadScene(scene: scene)
+    }
+
+    // Timing
+
+    // Read the wrapping VBlank clock. It advances even when the picture stays the same.
+    @inline static func vblankClock() -> UInt8 {
+        return VBIService.vblankClock
+    }
+
+    // Wait for the next vertical blank.
+    @inline static func waitForVBlank() {
+        VBIService.waitForVBlank()
+    }
+
+    // Wait until the VBlank clock differs from the supplied value.
+    @inline static func waitForClockChange(after: UInt8) {
+        VBIService.waitForClockChange(after: after)
+    }
+
+    // Frame lifecycle
+
+    // True while any accepted frame is waiting to be displayed.
+    @inline static func hasPendingFrame() -> Bool {
+        return FrameDriver.ready != 0 || FrameDriver.playerReady != 0
+    }
+
+    // Open a coordinated frame when no graphics work is pending.
+    @inline static func beginFrame() {
+        FrameDriver.beginFrame()
+    }
+
+    // Live Play only. Return true if a Playfield update opened for the given VBlank deadline.
+    @inline static func beginPlayfieldFrame(due: UInt8) -> Bool {
+        return FrameDriver.beginPlayfieldFrame(due: due)
+    }
+
+    // True while a Player update is waiting to be displayed.
+    @inline static func hasPendingPlayerFrame() -> Bool {
+        return FrameDriver.playerReady != 0
+    }
+
+    // Live Play only. Return true if a Player update opened for the given VBlank deadline.
+    @inline static func beginPlayerFrame(due: UInt8) -> Bool {
+        return FrameDriver.beginPlayerFrame(due: due)
+    }
+
+    // Submit the Player update and return whether it was accepted.
+    @inline static func submitPlayerFrame() -> Bool {
+        return FrameDriver.submitPlayerFrame()
+    }
+
+    // Submit the coordinated frame and return whether it was accepted.
+    // Use zero for the earliest possible display.
+    @inline static func submitFrame(minimumRefreshes: UInt8) -> Bool {
+        return FrameDriver.submitFrame(minimumRefreshes: minimumRefreshes)
+    }
+
+    // Submit the Playfield update for its reserved deadline and return whether it was accepted.
+    @inline static func submitPlayfieldFrame() -> Bool {
+        return FrameDriver.submitPlayfieldFrame()
+    }
+}

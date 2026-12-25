@@ -1,0 +1,18 @@
+//
+// TextDriver.swift8
+// LadyBug
+//
+// TextDriver draws characters in the bitmap band.
+//
+// Ownership: character masks and immediate or queued writes.
+// Dependencies: font data, text shadow, transfer queue and foreground scratch.
+//
+
+struct TextDriver {
+    static let TEXT_FILLS: [UInt8] = [
+        0, 85, 170, 255
+    ]
+
+    // Scene setup writes directly. Open frames queue character writes.
+    @extern static func draw(character: UInt8, x: UInt8, line: UInt8, ink: UInt8)
+}

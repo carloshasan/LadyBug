@@ -1,0 +1,212 @@
+//
+// FrameDriver.swift8
+// LadyBug
+//
+// FrameDriver prepares graphics for publication during vertical blank.
+//
+// Ownership: frame state, queue costs, transfer phases and publication.
+// Dependencies: scene, raster and drawing drivers, queues and VBI clock.
+// The foreground prepares work. VBI owns the sealed queue until ready clears.
+//
+
+struct FrameDriver {
+    // Assembly relies on these state values.
+    enum State: UInt8 {
+        case IDLE = 0
+        case BUILDING = 1
+        // ACCEPTED records the handoff. Check ready to see whether the queue is still pending.
+        case ACCEPTED = 2
+        // Scene loading and rejected frames block preparation.
+        case BLOCKED = 3
+        // States at or above BLOCKED forbid queue writes, even with the display off.
+        case BUILDING_PLAYER = 4
+    }
+
+    private static let BASE_PUBLICATION_CYCLES: UInt16 = 111
+    private static let PICTURE_TRANSFER_CYCLES: UInt16 = 3500
+    private static let EASTER_EGG_TRANSFER_CYCLES: UInt16 = 6000
+    private static let PLAYER_COLOR_CYCLES: UInt16 = 28
+    private static let NO_OCCUPIED_LINE: UInt8 = 255
+    private static let PRELUDE_FIRST_LINE: UInt8 = 36
+
+    // During play, the board queue and player banks can publish independently.
+    private static var splitPublication: UInt8
+    private static var playfieldDue: UInt8
+    // Keep the transfer cost until VBI clears ready.
+    private static var queueCost: UInt16
+    private static var playfieldClock: UInt8
+    // The low seven bits save the board state plus one during player preparation.
+    // Bit 7 marks a staged PF3 operand. Zero means no player preparation is open.
+    private static let PLAYER_COLOR_STAGED_FLAG: UInt8 = 0x80
+    private static var playerPreparationState: UInt8
+    @volatile static var playerReady: UInt8
+    private static var playerDue: UInt8
+    // Keep the player cost until VBI publishes the banks.
+    private static var playerCost: UInt16
+    private static var playerClock: UInt8
+
+    // VBI applies runs and cells in submission order.
+    private static var runs: UInt16
+    private static var payloadBytes: UInt16
+    private static var stores: UInt8
+
+    // ready and playerReady are the handoff flags. imageState tracks foreground work.
+    @volatile static var ready: UInt8
+    private static var pendingFlags: UInt8
+    @volatile private static var frontSafe: UInt8
+    @zeropage static var imageState: State
+    private static var sceneReady: UInt8
+    // Minimum occupied PMG line. Zero also forces early transfer for top color or sprite work.
+    private static var firstSafeLine: UInt8
+
+    // Transfer allowance and fixed publication charge. Player preparation borrows cost.
+    private static var budget: UInt16
+    static var cost: UInt16
+
+    // Bytes requested for the next run.
+    private static var runBytes: UInt8
+
+    // Displayed raster bank shared with foreground preparation.
+    private static var shownRaster: UInt8
+
+    // Refresh clock at the last publication.
+    private static var lastPublicationClock: UInt8
+
+    // Minimum refreshes between publications. Zero disables pacing.
+    private static var minimumFrameRefreshes: UInt8
+
+    // Run the visible top row before transfer only when both pictures are safe.
+    private static let PRELUDE_FLAG: UInt8 = 1
+    private static let FRONT_SAFE_FLAG: UInt8 = 0x04
+    // BIT tests the current phase. Byte slices (N) precede cell slices (V).
+    private static let DRAIN_CELLS_FLAG: UInt8 = 0x40
+    private static let DRAIN_BYTES_FLAG: UInt8 = 0x80
+
+    // Keep ordinary coordinated frames eligible for publication with the final cell slice.
+    private static let SYNCHRONIZATION_CYCLES: UInt16 = 1411
+    // Card fills all six rows. Allow for page crossings, six row setups (35 each),
+    // 90 copied bytes (17 each) and call/dispatch/return (20).
+    private static let CARD_SYNCHRONIZATION_CYCLES: UInt16 = 1760
+
+    // Private cell and transfer staging buffers.
+    private static let TRANSFER_CAPACITY: UInt16 = 256
+    private static let CELL_CAPACITY: UInt8 = 48
+    private static var cellCode: [UInt8 x CELL_CAPACITY]
+    private static var destination: [UInt16 x TRANSFER_CAPACITY]
+    private static var length: [UInt8 x TRANSFER_CAPACITY] // Active runs encode 256 bytes as zero.
+    private static var cellAddress: [UInt16 x CELL_CAPACITY]
+
+    // Open a frame only when both paths are idle. Otherwise preserve pending work.
+    @calls(FrameDriver.beginPreparation)
+    @extern static func beginFrame()
+
+    // A busy queue keeps the previous frame's spacing.
+    static func submitFrame(minimumRefreshes: UInt8) -> Bool {
+        guard splitPublication == 0 && hasOpenQueue() else { return false }
+        minimumFrameRefreshes = minimumRefreshes
+        return FrameDriver.finishQueue()
+    }
+
+    // Live play uses its own deadline without changing coordinated frame spacing.
+    static func submitPlayfieldFrame() -> Bool {
+        guard splitPublication != 0 && hasOpenQueue() else { return false }
+        return FrameDriver.finishQueue()
+    }
+
+    @inline private static func hasOpenQueue() -> Bool {
+        return imageState == State.BUILDING && ready == 0
+    }
+
+    @calls(FrameDriver.beginSynchronizedFrame, FrameDriver.submitPreparedFrame)
+    @extern private static func finishQueue() -> Bool
+
+    // Call only during scene entry with NMI and DMA off. Discard transfers and block preparation.
+    static func reset() {
+        FrameDriver.resetTransfers()
+        cost = 0
+        sceneReady = 0
+        budget = 0
+        imageState = State.BLOCKED
+    }
+
+    // Allow preparation after scene setup and before enabling DLIs.
+    static func completeSceneSetup() {
+        sceneReady = 1
+        imageState = State.IDLE
+    }
+
+    // stagePlayers owns the inactive banks. Only independent player work may overlap a sealed queue.
+    private static func beginSynchronizedFrame() {
+        if sceneReady == 0 {
+            imageState = State.BLOCKED
+            return
+        }
+        // Keep the cost of writes already queued for this frame.
+        if playerPreparationState == 0 {
+            if SceneLoader.baseScene == GraphicsDriver.Scene.CARD {
+                cost += CARD_SYNCHRONIZATION_CYCLES
+            } else {
+                cost += SYNCHRONIZATION_CYCLES
+            }
+        }
+        PlayerRasterDriver.stage()
+    }
+
+    // VBI retires runs and payload before clearing ready.
+    // Blocked work cannot restart until scene reset clears both.
+    private static func beginPreparation() {
+        budget = PICTURE_TRANSFER_CYCLES
+        stores = 0
+        imageState = State.BUILDING
+        // Include the worst-case spacing check and publication timestamp stores.
+        cost = BASE_PUBLICATION_CYCLES
+        pendingFlags = 0
+        queueCost = 0
+        firstSafeLine = NO_OCCUPIED_LINE
+    }
+
+    // Report acceptance even if VBI clears ready before the caller resumes.
+    private static func submitPreparedFrame() -> Bool {
+        if imageState == State.BLOCKED { return false }
+        // Runs and cells are already counted. Add 20 cycles per payload byte once.
+        if runs != 0 { queueCost += (payloadBytes << 4) + (payloadBytes << 2) }
+
+        if firstSafeLine >= PRELUDE_FIRST_LINE {
+            pendingFlags = FRONT_SAFE_FLAG
+            if splitPublication == 0 && frontSafe != 0 { pendingFlags |= PRELUDE_FLAG }
+        }
+        // Only transfers can span refreshes. Fixed publication work must fit in one VBI.
+        queueCost += cost
+        if queueCost > budget {
+            if cost > budget {
+                imageState = State.BLOCKED
+                return false
+            }
+            queueCost = cost
+            FrameDriver.prepareDrain()
+        }
+        imageState = State.ACCEPTED
+        ready = 1
+        return true
+    }
+
+    // Return true when playfield preparation has opened the queue.
+    @calls(FrameDriver.beginPreparation)
+    @extern static func beginPlayfieldFrame(due: UInt8) -> Bool
+
+    // Player staging leaves the playfield queue untouched.
+    @extern static func beginPlayerFrame(due: UInt8) -> Bool
+
+    // Return true when VBI takes ownership of the player banks.
+    @calls(FrameDriver.beginSynchronizedFrame)
+    @extern static func submitPlayerFrame() -> Bool
+
+    // VBI only. Publish prepared work or transfer the next slice.
+    @extern static func commit()
+
+    // Foreground only. Start a validated overflow drain with ready clear.
+    @extern private static func prepareDrain()
+
+    // Clear transfer and publication state on scene reset with NMI and DMA disabled.
+    @extern private static func resetTransfers()
+}

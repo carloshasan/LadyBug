@@ -1,0 +1,78 @@
+//
+// InstructionView.swift8
+// LadyBug
+//
+// InstructionView composes the instruction screen from prepared inputs.
+//
+// Ownership: instruction layout, scene entry and drawing order.
+// Dependencies: frame, board, legend, ladybug, immutable instruction assets and GraphicsDriver.
+//
+
+struct InstructionView {
+    struct Data {
+        var color: Color
+        var extraReward: Bool
+        var specialReward: Bool
+    }
+
+    // Instruction frame, legend and reward placement.
+    struct Layout {
+        static let TEXT_INK: UInt8 = GraphicsDriver.Ink.PF1
+        static let HIGH_SCORE_X: UInt8 = 85
+        static let HIGH_SCORE_LINE: UInt8 = 7
+        static let HIGH_SCORE_INK: UInt8 = GraphicsDriver.Ink.PF2
+        static let HEADING_X: UInt8 = 47
+        static let HEADING_LINE: UInt8 = 2
+        static let LEGEND_ENTRIES: UInt8 = 2
+        static let LEGEND_ICON_X: UInt8 = 40
+        static let LEGEND_ICON_LINE: [UInt8 x LEGEND_ENTRIES] = [
+            65, 73
+        ]
+        static let LEGEND_TEXT_X: UInt8 = 56
+        static let LEGEND_TEXT_LINE: [UInt8 x LEGEND_ENTRIES] = [
+            66, 74
+        ]
+        static let LEGEND_POINTS_DIGITS: UInt8 = 3
+        static let REWARD_X: UInt8 = 124
+        static let REWARD_DECAL_LINE: UInt8 = 33
+        static let EXTRA_REWARD_LINE: UInt8 = 54
+        static let SPECIAL_REWARD_LINE: UInt8 = 88
+    }
+
+    @direct static var data: Data
+
+    static func enter() {
+        FrameView.reset()
+        LegendRenderer.reset()
+        GraphicsDriver.loadScene(scene: GraphicsDriver.Scene.INSTRUCTION)
+        GraphicsDriver.beginFrame()
+        BoardRenderer.renderInstructionPickups()
+    }
+
+    static func prepare(entered: Bool) {
+        if !entered { BoardRenderer.renderInstructionChanges() }
+        FrameView.prepareHeader()
+        if entered { HighScoreRenderer.render() }
+        GraphicsDriver.setColor(
+            part: MazeLayout.PLAYFIELD_PART,
+            register: GraphicsDriver.ColorRegister.PF3,
+            color: PickupAssets.DISC_COLORS[UInt8(data.color)]
+        )
+        LegendRenderer.render()
+        LadybugView.prepare()
+        if data.extraReward {
+            GraphicsDriver.drawPlayerImage(
+                image: InstructionAssets.LADYBUG_REWARD,
+                x: Layout.REWARD_X,
+                line: Layout.EXTRA_REWARD_LINE
+            )
+        }
+        if data.specialReward {
+            GraphicsDriver.drawPlayerImage(
+                image: InstructionAssets.VEGETABLE_REWARD,
+                x: Layout.REWARD_X,
+                line: Layout.SPECIAL_REWARD_LINE
+            )
+        }
+    }
+}

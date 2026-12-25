@@ -1,0 +1,62 @@
+//
+// Turnstile.swift8
+// LadyBug
+//
+// Turnstile tracks one rotating maze bar.
+//
+// Ownership: orientation and blocking queries.
+// Dependencies: direction and orientation values.
+//
+
+// XOR with 3 swaps the two bar orientations.
+struct Turnstile {
+    enum Orientation: UInt8 {
+        case NONE = 0
+        // Blocks movement up and down.
+        case HORIZONTAL = 1
+        // Blocks movement left and right.
+        case VERTICAL = 2
+    }
+
+    static let COUNT: UInt8 = 20
+    // Blocking orientation for each direction.
+    private static let AXIS: [Orientation] = [
+        Turnstile.Orientation.HORIZONTAL, Turnstile.Orientation.HORIZONTAL, Turnstile.Orientation.VERTICAL,
+        Turnstile.Orientation.VERTICAL, Turnstile.Orientation.NONE
+    ]
+    // JX and JY identify the cell above and left of each junction.
+    static let JX: [UInt8] = [
+        1, 8, 3, 6, 0, 2, 7, 9, 3, 6, 2, 7, 1, 3, 6, 8,
+        3, 6, 1, 8
+    ]
+    static let JY: [UInt8] = [
+        0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 5, 5, 6, 6, 6, 6,
+        8, 8, 9, 9
+    ]
+    // Starting orientation of each bar.
+    static let INITIAL: [Orientation] = [
+        Turnstile.Orientation.HORIZONTAL, Turnstile.Orientation.HORIZONTAL, Turnstile.Orientation.VERTICAL,
+        Turnstile.Orientation.VERTICAL, Turnstile.Orientation.VERTICAL,
+        Turnstile.Orientation.HORIZONTAL, Turnstile.Orientation.HORIZONTAL, Turnstile.Orientation.VERTICAL,
+        Turnstile.Orientation.HORIZONTAL, Turnstile.Orientation.HORIZONTAL,
+        Turnstile.Orientation.VERTICAL, Turnstile.Orientation.VERTICAL, Turnstile.Orientation.VERTICAL,
+        Turnstile.Orientation.VERTICAL, Turnstile.Orientation.VERTICAL,
+        Turnstile.Orientation.VERTICAL, Turnstile.Orientation.HORIZONTAL, Turnstile.Orientation.HORIZONTAL,
+        Turnstile.Orientation.HORIZONTAL, Turnstile.Orientation.HORIZONTAL
+    ]
+
+    var orientation: Orientation
+
+    @inline func reset(initial: Orientation) {
+        self.orientation = initial
+    }
+
+    func flip() {
+        self.orientation = Orientation(UInt8(self.orientation) ^ (UInt8(Orientation.HORIZONTAL) ^
+            UInt8(Orientation.VERTICAL)))
+    }
+
+    @inline func blocks(d: Dir) -> Bool {
+        return self.orientation == AXIS[UInt8(d)]
+    }
+}

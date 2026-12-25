@@ -1,0 +1,188 @@
+//
+// BoardRenderer.swift8
+// LadyBug
+//
+// BoardRenderer draws the maze and updates changed cells.
+//
+// Ownership: maze tiles, pickup decals and the game over banner.
+// Dependencies: views, maze layout, art, read-only pickup grid, BoardChangesPresenter and GraphicsDriver.
+//
+
+struct BoardRenderer {
+    // Gutter row stride and lane lookup bits.
+    private struct Encoding {
+        static let GUTTER_STRIDE: UInt8 = Maze.COLUMNS + 1
+        static let TURNSTILE_EDGE: UInt8 = 2
+        static let LANE_RIGHT_FLOWER_BIT: UInt8 = 4
+        static let LANE_FLOWER_BIT: UInt8 = 8
+    }
+
+    // Each pickup spans two character columns.
+    static func renderInstructionPickups() {
+        var index: UInt8 = 0
+        for row in 0..<Maze.ROWS {
+            for column in 0..<Maze.COLUMNS {
+                let kind: Pickup = pickup(index: index)
+                if PickupAssets.DECAL_HALVES[UInt8(kind) << 1] != 255 {
+                    drawInstructionPair(cell: column, row: row, kind: kind)
+                }
+                index += 1
+            }
+        }
+    }
+
+    // Redraw only the cells marked in each row.
+    static func renderInstructionChanges() {
+        for row in 0..<Maze.ROWS {
+            let bits: UInt16 = BoardChangesPresenter.changes(row: row)
+            if bits != 0 {
+                for column in 0..<Maze.COLUMNS {
+                    if (bits & BoardChanges.CELL_BIT[column]) != 0 {
+                        let kind: Pickup = pickup(index: Maze.cellIndex(cx: column, cy: row))
+                        drawInstructionPair(cell: column, row: row, kind: kind)
+                    }
+                }
+            }
+        }
+    }
+
+    // Presentation clears the change once the frame is accepted.
+    static func renderPlayChange() {
+        let index: UInt8 = PlayView.data.changedTurnstile
+        if index != 255 {
+            let leftCell: UInt8 = Turnstile.JX[index]
+            let cell: UInt8 = leftCell + 1
+            let upperRow: UInt8 = Turnstile.JY[index]
+            let row: UInt8 = upperRow + 1
+            // A plain turn fits one tile above a five-tile strip.
+            // Draw tiles individually when decals or owned glyphs need updating.
+            let first: UInt8 = Maze.cellIndex(cx: leftCell, cy: row)
+            let left: Pickup = pickup(index: first)
+            let right: Pickup = pickup(index: first + 1)
+            if UInt8(left) <= UInt8(Pickup.FLOWER) && UInt8(right) <= UInt8(Pickup.FLOWER) {
+                let leftLane: UInt8 = laneIndex(index: first, kind: left)
+                let rightLane: UInt8 = laneIndex(index: first + 1, kind: right)
+                let above: UInt8 = gutterCode(cell: cell, row: upperRow)
+                let center: UInt8 = gutterCode(cell: cell, row: row)
+                if GraphicsDriver.tryDrawTileStrip(
+                    column: MazeLayout.FIRST_GUTTER_COLUMN + cell * MazeLayout.CELL_COLUMN_PITCH, row: upperRow,
+                    above: above,
+                    left: PlayAssets.LANE_CODE[leftLane], innerLeft: PlayAssets.LANE_CODE[rightHalf(left: leftLane)],
+                    center: center,
+                    innerRight: PlayAssets.LANE_CODE[rightLane], right: PlayAssets.LANE_CODE[rightHalf(left: rightLane)]
+                ) { return }
+            }
+            drawGutter(cell: cell, row: upperRow)
+            drawLane(cell: leftCell, row: row)
+            drawGutter(cell: cell, row: row)
+            drawLane(cell: cell, row: row)
+        } else if PlayView.data.changedColumn != 255 {
+            drawLane(cell: PlayView.data.changedColumn, row: PlayView.data.changedRow)
+        }
+    }
+
+    static func renderPlayBoard() {
+        for row in 0..<Maze.ROWS {
+            for cell in 0..<Maze.COLUMNS + 1 {
+                drawGutter(cell: cell, row: row)
+                if cell < Maze.COLUMNS {
+                    drawLane(cell: cell, row: row)
+                }
+            }
+        }
+    }
+
+    static func renderGameOver() {
+        GraphicsDriver.setRetainedVisible(visible: false)
+        for index in 0..<GameOverView.Layout.BANNER_COLUMNS {
+            let column: UInt8 = GameOverView.Layout.BANNER_FIRST_COLUMN + index
+            GraphicsDriver.drawTile(band: MazeLayout.MAZE_BAND, column: column, row: GameOverView.Layout.BANNER_ROW,
+                code: bannerCode(column: column, row: GameOverView.Layout.BANNER_ROW),
+                decalHalf: GameOverView.Layout.BANNER_FIRST_DECAL + index)
+        }
+    }
+
+    static func restoreGameOver() {
+        for cell in GameOverView.Layout.RESTORE_FIRST_CELL..<GameOverView.Layout.RESTORE_END_CELL {
+            drawLane(cell: cell, row: GameOverView.Layout.BANNER_ROW)
+            if cell < GameOverView.Layout.RESTORE_END_CELL - 1 {
+                drawGutter(cell: cell + 1, row: GameOverView.Layout.BANNER_ROW)
+            }
+        }
+    }
+
+    // Set vegetable visibility before drawing either half of the nest.
+    private static func drawLane(cell: UInt8, row: UInt8) {
+        let index: UInt8 = Maze.cellIndex(cx: cell, cy: row)
+        let kind: Pickup = pickup(index: index)
+        var decal: UInt8 = UInt8(kind) << 1
+        if row == Nest.CY && cell == Nest.CX {
+            GraphicsDriver.setRetainedVisible(visible: PlayView.data.nestDecalID != UInt8(Pickup.NONE))
+            if PlayView.data.nestDecalID != UInt8(Pickup.NONE) {
+                decal = PlayView.data.nestDecalID << 1
+            }
+        }
+        let left: UInt8 = laneIndex(index: index, kind: kind)
+        let right: UInt8 = rightHalf(left: left)
+        let column: UInt8 = MazeLayout.FIRST_GUTTER_COLUMN + 1 + cell * MazeLayout.CELL_COLUMN_PITCH
+        GraphicsDriver.drawTile(band: MazeLayout.MAZE_BAND, column: column, row: row,
+            code: PlayAssets.LANE_CODE[left], decalHalf: PickupAssets.DECAL_HALVES[decal])
+        GraphicsDriver.drawTile(band: MazeLayout.MAZE_BAND, column: column + 1, row: row,
+            code: PlayAssets.LANE_CODE[right], decalHalf: PickupAssets.DECAL_HALVES[decal + 1])
+    }
+
+    private static func drawGutter(cell: UInt8, row: UInt8) {
+        GraphicsDriver.drawTile(band: MazeLayout.MAZE_BAND,
+            column: MazeLayout.FIRST_GUTTER_COLUMN + cell * MazeLayout.CELL_COLUMN_PITCH, row: row,
+            code: gutterCode(cell: cell, row: row), decalHalf: 255)
+    }
+
+    // Place the banner directly on the maze tiles, skipping pickup decals.
+    private static func bannerCode(column: UInt8, row: UInt8) -> UInt8 {
+        let cell: UInt8 = MazeLayout.LANE_CX[column]
+        if cell != 255 {
+            let index: UInt8 = Maze.cellIndex(cx: cell, cy: row)
+            var lane: UInt8 = laneIndex(index: index, kind: pickup(index: index))
+            if MazeLayout.LANE_HALF[column] != 0 && (lane & Encoding.LANE_FLOWER_BIT) != 0 {
+                lane |= Encoding.LANE_RIGHT_FLOWER_BIT
+            }
+            return PlayAssets.LANE_CODE[lane]
+        }
+        return gutterCode(cell: MazeLayout.LANE_CX[column + 1], row: row)
+    }
+
+    // When a pickup disappears, restore both background characters.
+    private static func drawInstructionPair(cell: UInt8, row: UInt8, kind: Pickup) {
+        let column: UInt8 = MazeLayout.FIRST_GUTTER_COLUMN + 1 + MazeLayout.CELL_COLUMN_PITCH * cell
+        // Both halves sit on the top border (tile 1) or blank interior (tile 0).
+        let code: UInt8 = row == 0 ? 1 : 0
+        let decal: UInt8 = UInt8(kind) << 1
+        GraphicsDriver.drawTile(band: MazeLayout.MAZE_BAND, column: column, row: row,
+            code: code, decalHalf: PickupAssets.DECAL_HALVES[decal])
+        GraphicsDriver.drawTile(band: MazeLayout.MAZE_BAND, column: column + 1, row: row,
+            code: code, decalHalf: PickupAssets.DECAL_HALVES[decal + 1])
+    }
+
+    @inline private static func pickup(index: UInt8) -> Pickup {
+        return World.pickups.grid[index]
+    }
+
+    @inline private static func rightHalf(left: UInt8) -> UInt8 {
+        return left | ((left & Encoding.LANE_FLOWER_BIT) >> 1)
+    }
+
+    private static func laneIndex(index: UInt8, kind: Pickup) -> UInt8 {
+        let gate: UInt8 = PlayAssets.LANE_GATE[index]
+        let top: UInt8 = gate != 255 && PlayView.data.orientations[gate] == Turnstile.Orientation.HORIZONTAL
+            ? Encoding.TURNSTILE_EDGE : PlayAssets.LANE_TOP[index]
+        return top | (kind == Pickup.FLOWER ? Encoding.LANE_FLOWER_BIT : 0)
+    }
+
+    private static func gutterCode(cell: UInt8, row: UInt8) -> UInt8 {
+        let index: UInt8 = row * Encoding.GUTTER_STRIDE + cell
+        let gate: UInt8 = PlayAssets.GUTTER_GATE[index]
+        let base: UInt8 = PlayAssets.GUTTER_BASE[index]
+        return gate != 255 && PlayView.data.orientations[gate] == Turnstile.Orientation.VERTICAL
+            ? PlayAssets.GUTTER_VERTICAL[base] : base
+    }
+}

@@ -1,0 +1,363 @@
+//
+// Ladybug.swift8
+// LadyBug
+//
+// Ladybug controls player movement, collisions and death animation.
+//
+// Ownership: body, movement phases and lifecycle.
+// Dependencies: Body, Controls, Dir, Maze and Paths through World.
+//
+
+// Separate movement routines avoid testing the axis on every pixel.
+struct Ladybug {
+    enum State: UInt8 {
+        case ALIVE = 0
+        case DEAD = 1
+    }
+
+    // No open lane is within turning range.
+    private static let NO_LANE: UInt8 = 255
+    // Contact occurs within four pixels on both axes.
+    private static let TOUCH_PX: UInt8 = 4
+
+    private static let START_CX: UInt8 = 5
+    private static let START_CY: UInt8 = 8
+
+    // Vertical turns can start before or just past the column center.
+    private static let CUT_BEFORE_X: UInt8 = 3
+    private static let CUT_PAST_X: UInt8 = 4
+    // Horizontal turns use the same rule around the row center.
+    private static let CUT_BEFORE_Y: UInt8 = 2
+    private static let CUT_PAST_Y: UInt8 = 3
+
+    // Horizontal distance from the column center that triggers a turnstile.
+    private static let BAR_FLIP_X: UInt8 = 2
+    // Vertical distance from the row center that triggers a turnstile.
+    private static let BAR_FLIP_Y: UInt8 = 1
+
+    // Death animation frame when the ghost starts zigzagging.
+    private static let GHOST_PATH_FRAME: UInt16 = 120
+    // The zigzag lasts until the death animation ends.
+    private static let GHOST_PATH_SIZE: UInt16 = 120
+
+    // Horizontal offsets from the death position, one per zigzag frame.
+    private static let GHOST_X: [Int8] = [
+         1,  2,  2,  3,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,
+         3,  2,  2,  1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, -1, -2,
+        -2, -3, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -3, -2,
+        -2, -1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  2,  2,  3,
+         4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  4,  3,  2,  2,  1,
+         0,  0,  0,  0,  0,  0,  0,  0,  0,  0, -1, -2, -2, -3, -4, -4,
+        -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -3, -2, -2, -1,  0,  0,
+         0,  0,  0,  0,  0,  0,  0,  0
+    ]
+    // Vertical offsets from the death position. Negative values move up.
+    private static let GHOST_Y: [Int8] = [
+          0,   0,   0,  -1,  -2,  -2,  -2,  -3,  -4,  -4,  -4,  -4,  -4,  -4,  -4,  -4,
+         -4,  -4,  -5,  -6,  -6,  -6,  -7,  -8,  -8,  -8,  -8,  -8,  -8,  -8,  -8,  -8,
+         -8,  -9, -10, -10, -10, -11, -12, -12, -12, -12, -12, -12, -12, -12, -12, -12,
+        -13, -14, -14, -14, -15, -16, -16, -16, -16, -16, -16, -16, -16, -16, -16, -17,
+        -18, -18, -18, -19, -20, -20, -20, -20, -20, -20, -20, -20, -20, -20, -21, -22,
+        -22, -22, -23, -24, -24, -24, -24, -24, -24, -24, -24, -24, -24, -25, -26, -26,
+        -26, -27, -28, -28, -28, -28, -28, -28, -28, -28, -28, -28, -29, -30, -30, -30,
+        -31, -32, -32, -32, -32, -32, -32, -32
+    ]
+
+    // Play and Demo use the same distance per tick on NTSC and PAL.
+    static let SPEED: UInt8 = 8
+    static let SPEED_DENOMINATOR: UInt8 = 12
+
+    var body: Body
+    private var fractionX: UInt8
+    private var fractionY: UInt8
+    private var state: State
+    var deathAnim: UInt16
+
+    func reset() {
+        self.body.place(cx: START_CX, cy: START_CY)
+        self.fractionX = 0
+        self.fractionY = 0
+        self.deathAnim = 0
+        self.body.face(d: Dir.UP)
+        self.state = State.ALIVE
+    }
+
+    // Move from held controls and return the number of turnstiles flipped.
+    // Opposite inputs cancel on each axis. Diagonals try horizontal movement first.
+    func move(controls: UInt8) -> UInt8 {
+        var horiz: Dir = Dir.NONE
+        var vert: Dir = Dir.NONE
+        let horizontalControls: UInt8 = controls & (Controls.LEFT | Controls.RIGHT)
+        if horizontalControls == Controls.LEFT {
+            horiz = Dir.LEFT
+        } else if horizontalControls == Controls.RIGHT {
+            horiz = Dir.RIGHT
+        }
+        let verticalControls: UInt8 = controls & (Controls.UP | Controls.DOWN)
+        if verticalControls == Controls.UP {
+            vert = Dir.UP
+        } else if verticalControls == Controls.DOWN {
+            vert = Dir.DOWN
+        }
+
+        if horiz != Dir.NONE && vert != Dir.NONE {
+            return self.moveBoth(horiz: horiz, vert: vert)
+        }
+
+        var d: Dir = horiz
+        if d == Dir.NONE {
+            d = vert
+            if d == Dir.NONE {
+                return 0
+            }
+        }
+
+        // Face the requested direction and align with an open lane when turning.
+        // The previous direction determines how early or late a turn can start.
+        let was: Dir = self.body.dir
+        self.body.dir = d
+        if !self.isOnLane(d: d) {
+            let target: UInt8 = self.cutTarget(d: d, was: was)
+            if target == NO_LANE {
+                return 0
+            }
+            self.cut(d: d, target: target)
+        }
+
+        if Dir.isVertical(d: d) {
+            return self.moveY(d: d)
+        }
+        return self.moveX(d: d)
+    }
+
+    func die() {
+        self.state = State.DEAD
+        self.deathAnim = 0
+    }
+
+    func animateDeath() {
+        self.deathAnim += 1
+    }
+
+    @inline func isAlive() -> Bool {
+        return self.state == State.ALIVE
+    }
+
+    // Wrapping arithmetic includes both ends of the contact range.
+    // Separate tests save two temporary bytes.
+    func isNearCell(cx: UInt8, cy: UInt8, reach: UInt8) -> Bool {
+        if self.body.x - Maze.CENTRE_X[cx] + reach > 2 * reach {
+            return false
+        }
+        return self.body.y - Maze.centreY(cy: cy) + reach <= 2 * reach
+    }
+
+    @inline func touches(x: UInt8, y: UInt8) -> Bool {
+        if self.body.x - x + TOUCH_PX > 2 * TOUCH_PX {
+            return false
+        }
+        return self.body.y - y + TOUCH_PX <= 2 * TOUCH_PX
+    }
+
+    func ghostOffsetX() -> Int8 {
+        return self.deathAnim < GHOST_PATH_FRAME ? 0 : GHOST_X[self.ghostFrame()]
+    }
+
+    func ghostOffsetY() -> Int8 {
+        return self.deathAnim < GHOST_PATH_FRAME ? 0 : GHOST_Y[self.ghostFrame()]
+    }
+
+    private func ghostFrame() -> UInt8 {
+        let frame: UInt16 = self.deathAnim - GHOST_PATH_FRAME
+        if frame >= GHOST_PATH_SIZE {
+            return UInt8(GHOST_PATH_SIZE - 1)
+        }
+        return UInt8(frame)
+    }
+
+    private func moveBoth(horiz: Dir, vert: Dir) -> UInt8 {
+        var flips: UInt8 = 0
+        if Maze.offY(y: self.body.y) == 0 {
+            let x0: UInt8 = self.body.x
+            flips = self.moveX(d: horiz)
+            if self.body.x != x0 {
+                self.body.dir = horiz
+            }
+        }
+        if Maze.OFF_X[self.body.x] == 0 {
+            let y0: UInt8 = self.body.y
+            flips += self.moveY(d: vert)
+            if self.body.y != y0 {
+                self.body.dir = vert
+            }
+        }
+        return flips
+    }
+
+    private func isOnLane(d: Dir) -> Bool {
+        return Dir.isVertical(d: d) ? Maze.OFF_X[self.body.x] == 0 : Maze.offY(y: self.body.y) == 0
+    }
+
+    // Find a lane within turning range with an open exit in the requested direction.
+    // The previous direction sets the turn window.
+    private func cutTarget(d: Dir, was: Dir) -> UInt8 {
+        var position: UInt8
+        var pitch: UInt8
+        var before: UInt8
+        var past: UInt8
+        var towardHigher: Dir
+        var towardLower: Dir
+        var lowerDistance: UInt8
+        if Dir.isVertical(d: d) {
+            position = self.body.x
+            pitch = Maze.CELL_W
+            before = CUT_BEFORE_X
+            past = CUT_PAST_X
+            towardHigher = Dir.RIGHT
+            towardLower = Dir.LEFT
+            lowerDistance = Maze.OFF_X[position]
+        } else {
+            position = self.body.y
+            pitch = Maze.CELL_H
+            before = CUT_BEFORE_Y
+            past = CUT_PAST_Y
+            towardHigher = Dir.DOWN
+            towardLower = Dir.UP
+            lowerDistance = Maze.offY(y: position)
+        }
+
+        var lowerWindow: UInt8 = past
+        var higherWindow: UInt8 = past
+        if was == towardHigher {
+            higherWindow = before
+        } else if was == towardLower {
+            lowerWindow = before
+        }
+
+        // Only one lane can be within reach.
+        // Twice the late-turn allowance is less than the lane spacing.
+        let lowerLane: UInt8 = position - lowerDistance
+        let higherDistance: UInt8 = pitch - lowerDistance
+        var target: UInt8
+        if lowerDistance <= lowerWindow {
+            target = lowerLane
+        } else if higherDistance <= higherWindow {
+            target = lowerLane + pitch
+        } else {
+            return NO_LANE
+        }
+
+        var cx: UInt8
+        var cy: UInt8
+        if Dir.isVertical(d: d) {
+            cx = Maze.CELL_X[target]
+            cy = self.body.cy()
+        } else {
+            cx = self.body.cx()
+            cy = Maze.cellY(y: target)
+        }
+        if World.maze.hasWall(cx: cx, cy: cy, d: d) {
+            return NO_LANE
+        }
+        return target
+    }
+
+    // Shift one pixel toward the selected lane before advancing along it.
+    private func cut(d: Dir, target: UInt8) {
+        if Dir.isVertical(d: d) {
+            if target < self.body.x {
+                self.body.step(d: Dir.LEFT)
+            } else {
+                self.body.step(d: Dir.RIGHT)
+            }
+        } else if target < self.body.y {
+            self.body.step(d: Dir.UP)
+        } else {
+            self.body.step(d: Dir.DOWN)
+        }
+    }
+
+    // Accumulate fractional movement until a whole pixel is due.
+    // Move at most one pixel per tick. A blocked move clears the fraction.
+    private func moveX(d: Dir) -> UInt8 {
+        self.fractionX += SPEED
+        if self.fractionX < SPEED_DENOMINATOR {
+            return 0
+        }
+        self.fractionX -= SPEED_DENOMINATOR
+
+        var touch: UInt8
+        let position: UInt8 = self.body.x
+        let cx: UInt8 = self.body.cx()
+        let centre: UInt8 = Maze.CENTRE_X[cx]
+        let cy: UInt8 = self.body.cy()
+        if d == Dir.RIGHT {
+            touch = BAR_FLIP_X
+            if position >= centre && World.maze.hasWall(cx: cx, cy: cy, d: d) {
+                self.body.x = centre
+                self.fractionX = 0
+                return 0
+            }
+        } else {
+            touch = Maze.CELL_W - BAR_FLIP_X
+            if position <= centre && World.maze.hasWall(cx: cx, cy: cy, d: d) {
+                self.body.x = centre
+                self.fractionX = 0
+                return 0
+            }
+        }
+
+        self.body.step(d: d)
+
+        // Turning a gate invalidates the pursuit map.
+        if Maze.OFF_X[self.body.x] == touch {
+            let k: UInt8 = World.maze.turnstileAt(cx: cx, cy: cy, d: d)
+            if k != Maze.NO_TURNSTILE {
+                World.paths.flipTurnstile(k: k)
+                return 1
+            }
+        }
+        return 0
+    }
+
+    // Vertical movement follows the same rules as moveX.
+    private func moveY(d: Dir) -> UInt8 {
+        self.fractionY += SPEED
+        if self.fractionY < SPEED_DENOMINATOR {
+            return 0
+        }
+        self.fractionY -= SPEED_DENOMINATOR
+
+        var touch: UInt8
+        let position: UInt8 = self.body.y
+        let cy: UInt8 = self.body.cy()
+        let centre: UInt8 = Maze.centreY(cy: cy)
+        let cx: UInt8 = self.body.cx()
+        if d == Dir.DOWN {
+            touch = BAR_FLIP_Y
+            if position >= centre && World.maze.hasWall(cx: cx, cy: cy, d: d) {
+                self.body.y = centre
+                self.fractionY = 0
+                return 0
+            }
+        } else {
+            touch = Maze.CELL_H - BAR_FLIP_Y
+            if position <= centre && World.maze.hasWall(cx: cx, cy: cy, d: d) {
+                self.body.y = centre
+                self.fractionY = 0
+                return 0
+            }
+        }
+
+        self.body.step(d: d)
+
+        if Maze.offY(y: self.body.y) == touch {
+            let k: UInt8 = World.maze.turnstileAt(cx: cx, cy: cy, d: d)
+            if k != Maze.NO_TURNSTILE {
+                World.paths.flipTurnstile(k: k)
+                return 1
+            }
+        }
+        return 0
+    }
+}

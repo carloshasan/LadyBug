@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1016" viewBox="0 0 1200 1016" role="img" aria-labelledby="title description">
+<title id="title">Lady Bug · Atari XL/XE memory map</title>
+<desc id="description">Two proportional views show the full 64 KiB address space and the upper 12 KiB from $D000. Main RAM has 1,744 bytes free from $C930 to $CFFF. The 26 unused zero-page bytes and 611 bytes of gaps in high memory have separate placement constraints.</desc>
+<style>
+text { font-family: Helvetica, Arial, sans-serif; fill: #243247; }
+.title { font-size: 26px; font-weight: 700; }
+.heading { font-size: 18px; font-weight: 700; }
+.label { font-size: 13px; font-weight: 700; letter-spacing: 1.4px; }
+.body { font-size: 16px; }
+.small { font-size: 14px; fill: #536176; }
+.addr { font-family: Menlo, monospace; font-size: 15px; fill: #536176; }
+.free { fill: #246446; font-weight: 700; }
+.box { stroke-width: 1.4; }
+.leader { fill: none; stroke: #66758b; stroke-width: 1.2; }
+</style>
+<rect width="1200" height="1016" fill="#fff"/>
+<text x="36" y="43" class="title">Lady Bug · memory map</text>
+<text x="36" y="70" class="body">Atari XL/XE · 64 KiB address space · addresses in hexadecimal · sizes in bytes</text>
+<rect x="36" y="98.00" width="554" height="842.00" fill="#f5f7fa" rx="10" stroke="#b0bac7" class="box"/>
+<text x="58" y="134" class="heading">Full address space · 64 KiB</text>
+<text x="58" y="168" class="label">MEMORY</text>
+<text x="197" y="168" class="label">START</text>
+<text x="273" y="168" class="label">REGION</text>
+<text x="568" y="168" class="label" text-anchor="end">BYTES</text>
+<rect x="58" y="192.00" width="104" height="2.36" fill="#f1ca89"/>
+<rect x="58" y="194.36" width="104" height="0.27" fill="#8db79a"/>
+<rect x="58" y="194.62" width="104" height="2.62" fill="#c1cad7"/>
+<rect x="58" y="197.25" width="104" height="277.37" fill="#94add4"/>
+<rect x="58" y="474.62" width="104" height="141.38" fill="#b5accb"/>
+<rect x="58" y="616.00" width="104" height="0.51" fill="#f1ca89"/>
+<rect x="58" y="616.51" width="104" height="103.61" fill="#f1ca89"/>
+<rect x="58" y="720.12" width="104" height="17.88" fill="#8db79a"/>
+<rect x="58" y="738.00" width="104" height="21.00" fill="#c1cad7"/>
+<rect x="58" y="759.00" width="104" height="10.50" fill="#f1ca89"/>
+<rect x="58" y="769.50" width="104" height="10.50" fill="#f1ca89"/>
+<rect x="58" y="780.00" width="104" height="6.48" fill="#b5accb"/>
+<rect x="58" y="786.48" width="104" height="1.39" fill="#8db79a"/>
+<rect x="58" y="787.88" width="104" height="5.64" fill="#94add4"/>
+<rect x="58" y="793.51" width="104" height="0.27" fill="#8db79a"/>
+<rect x="58" y="793.78" width="104" height="35.79" fill="#b5accb"/>
+<rect x="58" y="829.57" width="104" height="2.93" fill="#8db79a"/>
+<rect x="58" y="832.50" width="104" height="10.50" fill="#f1ca89"/>
+<rect x="58" y="843.00" width="104" height="13.12" fill="#f1ca89"/>
+<rect x="58" y="856.12" width="104" height="5.64" fill="#94add4"/>
+<rect x="58" y="861.76" width="104" height="0.92" fill="#8db79a"/>
+<rect x="58" y="862.69" width="104" height="0.50" fill="#f1ca89"/>
+<rect x="58" y="863.19" width="104" height="0.75" fill="#8db79a"/>
+<rect x="58" y="863.94" width="104" height="0.06" fill="#c1cad7"/>
+<rect x="58" y="192.00" width="104" height="672.00" fill="none" rx="0" stroke="#66758b" class="box"/>
+<path d="M162 193.18 H179 L188 190" class="leader"/>
+<text x="197" y="195" class="addr">$0000</text>
+<text x="273" y="195" class="heading">Zero page</text>
+<text x="568" y="195" class="body" text-anchor="end">230</text>
+<text x="273" y="217" class="small free">26 bytes free</text>
+<path d="M162 195.94 H175 L188 244" class="leader"/>
+<text x="197" y="249" class="addr">$0100</text>
+<text x="273" y="249" class="heading">CPU stack</text>
+<text x="568" y="249" class="body" text-anchor="end">256</text>
+<path d="M162 335.93 H170 L188 326" class="leader"/>
+<text x="197" y="331" class="addr">$0200</text>
+<text x="273" y="331" class="heading">Code</text>
+<text x="568" y="331" class="body" text-anchor="end">27,050</text>
+<text x="273" y="353" class="small">Game logic, drivers and runtime</text>
+<path d="M162 545.31 H170 L188 523" class="leader"/>
+<text x="197" y="528" class="addr">$6BAA</text>
+<text x="273" y="528" class="heading">Read-only data</text>
+<text x="568" y="528" class="body" text-anchor="end">13,788</text>
+<text x="273" y="550" class="small">Tables and artwork</text>
+<path d="M162 616.26 H175 L188 587" class="leader"/>
+<text x="197" y="592" class="addr">$A186</text>
+<text x="273" y="592" class="heading">Initialized data</text>
+<text x="568" y="592" class="body" text-anchor="end">50</text>
+<path d="M162 668.31 H170 L188 654" class="leader"/>
+<text x="197" y="659" class="addr">$A1B8</text>
+<text x="273" y="659" class="heading">Uninitialized data</text>
+<text x="568" y="659" class="body" text-anchor="end">10,104</text>
+<text x="273" y="681" class="small">Game state and working buffers</text>
+<path d="M162 729.06 H170 L188 725" class="leader"/>
+<text x="197" y="730" class="addr">$C930</text>
+<text x="273" y="730" class="body free">Main RAM free</text>
+<text x="568" y="730" class="body" text-anchor="end">1,744</text>
+<rect x="58" y="738.00" width="104" height="126.00" fill="none" rx="0" stroke="#3a75b6" class="box"/>
+<text x="197" y="792" class="addr">$D000</text>
+<text x="273" y="792" class="heading">High memory</text>
+<text x="568" y="792" class="body" text-anchor="end">12,288</text>
+<text x="273" y="815" class="small">Expanded in the right panel</text>
+<path d="M162 801 H188" class="leader"/>
+<text x="58" y="909" class="body">Main RAM ends at $CFFF, just before hardware I/O.</text>
+<rect x="610" y="98.00" width="554" height="842.00" fill="#f5f7fa" rx="10" stroke="#b0bac7" class="box"/>
+<text x="632" y="134" class="heading">High memory · 12 KiB</text>
+<text x="632" y="168" class="label">MEMORY</text>
+<text x="771" y="168" class="label">START</text>
+<text x="847" y="168" class="label">REGION</text>
+<text x="1142" y="168" class="label" text-anchor="end">BYTES</text>
+<rect x="632" y="192.00" width="104" height="112.00" fill="#c1cad7"/>
+<rect x="632" y="304.00" width="104" height="56.00" fill="#f1ca89"/>
+<rect x="632" y="360.00" width="104" height="56.00" fill="#f1ca89"/>
+<rect x="632" y="416.00" width="104" height="34.56" fill="#b5accb"/>
+<rect x="632" y="450.56" width="104" height="7.44" fill="#8db79a"/>
+<rect x="632" y="458.00" width="104" height="30.08" fill="#94add4"/>
+<rect x="632" y="488.08" width="104" height="1.42" fill="#8db79a"/>
+<rect x="632" y="489.50" width="104" height="190.86" fill="#b5accb"/>
+<rect x="632" y="680.36" width="104" height="15.64" fill="#8db79a"/>
+<rect x="632" y="696.00" width="104" height="56.00" fill="#f1ca89"/>
+<rect x="632" y="752.00" width="104" height="70.00" fill="#f1ca89"/>
+<rect x="632" y="822.00" width="104" height="30.08" fill="#94add4"/>
+<rect x="632" y="852.08" width="104" height="4.92" fill="#8db79a"/>
+<rect x="632" y="857.00" width="104" height="2.68" fill="#f1ca89"/>
+<rect x="632" y="859.68" width="104" height="3.99" fill="#8db79a"/>
+<rect x="632" y="863.67" width="104" height="0.33" fill="#c1cad7"/>
+<rect x="632" y="192.00" width="104" height="672.00" fill="none" rx="0" stroke="#66758b" class="box"/>
+<path d="M736 248.00 H744 L762 245" class="leader"/>
+<text x="771" y="250" class="addr">$D000</text>
+<text x="847" y="250" class="heading">Hardware I/O</text>
+<text x="1142" y="250" class="body" text-anchor="end">2,048</text>
+<path d="M736 332.00 H744 L762 331" class="leader"/>
+<text x="771" y="336" class="addr">$D800</text>
+<text x="847" y="336" class="heading">Working character set</text>
+<text x="1142" y="336" class="body" text-anchor="end">1,024</text>
+<path d="M736 388.00 H744 L762 376" class="leader"/>
+<text x="771" y="381" class="addr">$DC00</text>
+<text x="847" y="381" class="heading">Player graphics 0</text>
+<text x="1142" y="381" class="body" text-anchor="end">1,024</text>
+<path d="M736 433.28 H744 L762 406" class="leader"/>
+<text x="771" y="411" class="addr">$E000</text>
+<text x="847" y="411" class="heading">Header character set</text>
+<text x="1142" y="411" class="body" text-anchor="end">632</text>
+<text x="847" y="433" class="small free">136 bytes free</text>
+<path d="M736 473.04 H744 L762 459" class="leader"/>
+<text x="771" y="464" class="addr">$E300</text>
+<text x="847" y="464" class="heading">Raster code 0</text>
+<text x="1142" y="464" class="body" text-anchor="end">550</text>
+<text x="847" y="486" class="small free">26 bytes free</text>
+<path d="M736 584.93 H744 L762 559" class="leader"/>
+<text x="771" y="564" class="addr">$E540</text>
+<text x="847" y="564" class="heading">Scene data</text>
+<text x="1142" y="564" class="body" text-anchor="end">3,490</text>
+<text x="847" y="586" class="small free">286 bytes free</text>
+<path d="M736 724.00 H744 L762 697" class="leader"/>
+<text x="771" y="702" class="addr">$F400</text>
+<text x="847" y="702" class="heading">Player graphics 1</text>
+<text x="1142" y="702" class="body" text-anchor="end">1,024</text>
+<path d="M736 787.00 H744 L762 751" class="leader"/>
+<text x="771" y="756" class="addr">$F800</text>
+<text x="847" y="756" class="heading">Screen memory</text>
+<text x="1142" y="756" class="body" text-anchor="end">1,280</text>
+<path d="M736 837.04 H753 L762 790" class="leader"/>
+<text x="771" y="795" class="addr">$FD00</text>
+<text x="847" y="795" class="heading">Raster code 1</text>
+<text x="1142" y="795" class="body" text-anchor="end">550</text>
+<text x="847" y="817" class="small free">90 bytes free</text>
+<path d="M736 858.34 H750 L762 843" class="leader"/>
+<text x="771" y="848" class="addr">$FF80</text>
+<text x="847" y="848" class="heading">Display list</text>
+<text x="1142" y="848" class="body" text-anchor="end">49</text>
+<text x="847" y="870" class="small free">73 bytes free</text>
+<path d="M736 863.84 H744 L762 905" class="leader"/>
+<text x="771" y="910" class="addr">$FFFA</text>
+<text x="847" y="910" class="heading">CPU vectors</text>
+<text x="1142" y="910" class="body" text-anchor="end">6</text>
+<rect x="36" y="969.00" width="16" height="16.00" fill="#94add4"/>
+<text x="60" y="983" class="body">Code</text>
+<rect x="144" y="969.00" width="16" height="16.00" fill="#b5accb"/>
+<text x="168" y="983" class="body">Tables and assets</text>
+<rect x="339" y="969.00" width="16" height="16.00" fill="#f1ca89"/>
+<text x="363" y="983" class="body">Working RAM</text>
+<rect x="517" y="969.00" width="16" height="16.00" fill="#c1cad7"/>
+<text x="541" y="983" class="body">Stack, I/O and vectors</text>
+<rect x="749" y="969.00" width="16" height="16.00" fill="#8db79a"/>
+<text x="773" y="983" class="body">Free space</text>
+<text x="1164" y="983" class="small" text-anchor="end">Each view is drawn to scale.</text>
+</svg>

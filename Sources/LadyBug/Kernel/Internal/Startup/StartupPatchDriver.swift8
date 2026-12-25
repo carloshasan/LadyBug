@@ -1,0 +1,15 @@
+//
+// StartupPatchDriver.swift8
+// LadyBug
+//
+// StartupPatchDriver selects the palette before graphics setup.
+//
+// Ownership: startup palette selection.
+// Dependencies: GTIA status and ColorMap.
+//
+
+struct StartupPatchDriver {
+    // Call once after clearing memory and before raster setup or World.reset.
+    // NTSC uses the default palette. PAL and SECAM use the PAL colors.
+    @extern static func initialize()
+}

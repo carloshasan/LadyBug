@@ -1,0 +1,27 @@
+//
+// Input.swift8
+// LadyBug
+//
+// Input tracks held controls and detects new start presses.
+//
+// Ownership: current and previous control bytes.
+// Dependencies: Controls bit definitions.
+//
+
+struct Input {
+    private var controls: UInt8
+    private var prev: UInt8
+
+    func read(controls: UInt8) {
+        self.prev = self.controls
+        self.controls = controls
+    }
+
+    @inline func held() -> UInt8 {
+        return self.controls
+    }
+
+    func isStartPressed() -> Bool {
+        return self.controls & Controls.START != 0 && self.prev & Controls.START == 0
+    }
+}

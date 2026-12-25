@@ -1,0 +1,34 @@
+//
+// Lives.swift8
+// LadyBug
+//
+// Lives tracks remaining lives.
+//
+// Ownership: starting lives, losses and extra lives.
+// Dependencies: starting and maximum life counts.
+//
+
+struct Lives {
+    private static let START: UInt8 = 5
+    private static let MAX: UInt8 = 7
+
+    var left: UInt8
+
+    func reset() {
+        self.left = START
+    }
+
+    func refill() {
+        self.left = MAX
+    }
+
+    func lose() {
+        self.left -= 1
+    }
+
+    func gain() {
+        if self.left < MAX {
+            self.left += 1
+        }
+    }
+}

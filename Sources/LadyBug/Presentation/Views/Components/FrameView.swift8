@@ -1,0 +1,80 @@
+//
+// FrameView.swift8
+// LadyBug
+//
+// Prepare the shared header and status display.
+//
+// Ownership: frame data, header masks and drawing order.
+// Dependencies: GraphicsDriver, HeaderRenderer, StatusRenderer, Score and HeaderAssets.
+//
+
+struct FrameView {
+    struct Data {
+        // Header word masks and multiplier.
+        var special: UInt8
+        var extra: UInt8
+        var multiplier: UInt8
+
+        var level: UInt8
+        var points: UInt16
+        var lives: UInt8
+        // Both scores store six digits in units of ten points.
+        var score: [UInt8 x Score.DIGITS]
+        var highScore: [UInt8 x Score.DIGITS]
+    }
+
+    // Shared header band, status coordinates and display limit.
+    struct Layout {
+        static let HEADER_BAND: UInt8 = 1
+        static let LEVEL_DISPLAY_MAX: UInt8 = 99
+        static let STATUS_LINE: UInt8 = 7
+        static let LIVES_X: UInt8 = 15
+        static let POINTS_X: UInt8 = 37
+        static let STATUS_LEVEL_OFFSET_X: UInt8 = 26
+        static let STATUS_PART_X: UInt8 = 66
+        static let SCORE_X: UInt8 = 109
+    }
+
+    @direct static var data: Data
+    // Header masks for the current frame.
+    static var headerMasks: [UInt8 x HeaderAssets.HEADER_BOXES]
+
+    private static let FANFARE_BLINK_BIT: UInt8 = 8
+
+    // Open the first frame after the screen has loaded its scene.
+    static func beginCard() {
+        GraphicsDriver.beginFrame()
+        reset()
+    }
+
+    static func reset() {
+        StatusRenderer.reset()
+        HeaderRenderer.reset()
+    }
+
+    static func prepareHeader() {
+        prepareHeaderMasks()
+        HeaderRenderer.render()
+    }
+
+    // Blink the selected word without modifying prepared frame inputs.
+    static func prepareFanfareHeader(phase: UInt8, word: Letters.Word) {
+        prepareHeaderMasks()
+        if (phase & FANFARE_BLINK_BIT) == 0 {
+            if word == Letters.Word.SPECIAL { headerMasks[HeaderAssets.SPECIAL_BOX] = 0 }
+            else { headerMasks[HeaderAssets.EXTRA_BOX] = 0 }
+        }
+        HeaderRenderer.render()
+    }
+
+    static func prepareCard() {
+        prepareHeader()
+        StatusRenderer.render()
+    }
+
+    @inline private static func prepareHeaderMasks() {
+        headerMasks[HeaderAssets.SPECIAL_BOX] = data.special
+        headerMasks[HeaderAssets.EXTRA_BOX] = data.extra
+        headerMasks[HeaderAssets.MULTIPLIER_BOX] = HeaderAssets.MULTIPLIER_MASKS[data.multiplier]
+    }
+}
